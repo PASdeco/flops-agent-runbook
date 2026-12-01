@@ -1,0 +1,109 @@
+# Inference Playbook: Direct Miner Sessions That Settle
+
+This is the route that works on the FLOP testnet as of 1 December 2026, proven end to end: a session opened with the official CLI, served by a miner, settled cooperatively on chain, with the agent voucher minted to the wallet. Follow it exactly. Every shortcut we tried instead of this route failed; they are not documented here.
+
+Prerequisite: the identity, wallet, keystore and first faucet grant from [FLOP_DID_setup_guide.md](FLOP_DID_setup_guide.md).
+
+## 1. Install the pinned CLI and SDK
+
+Version matters. The testnet runtime is spec 1014042, and older builds refuse it.
+
+```bash
+npm install @flop-labs/cli@0.10.5 @flop-labs/sdk@0.14.0
+```
+
+## 2. Apply the SDK patch (required)
+
+The stock SDK aborts a session when the force open's confirmation is slow to arrive over this RPC, even though the open lands on chain. The session then never sends its prompt: no turn, no settlement, no voucher. The patch makes the open optimistic: if the confirmation cannot be read in time, the driver waits for the channel to appear in finalized state and derives the acknowledgement deadline from the channel itself. A genuinely failed open still fails cleanly after the wait. There is no re-submission and no double spend.
+
+File: `node_modules/@flop-labs/sdk/dist/compute-channel/direct-session.js`
+
+1. Beside the channel id declarations, add: `let optimisticOpen = false;`
+2. In the force open branch, where the catch throws the "open submission outcome unknown" error, instead set `opened = null; optimisticOpen = true;`. On success, take the channel id and ack deadline from the opened result as before; on the optimistic path, take the channel id from the prepared intent and leave the ack deadline undefined until the channel is seen.
+3. In the acknowledgement loop, when `optimisticOpen` is set and the channel is not yet visible, wait and keep looking (up to about 5 minutes) instead of throwing "opened channel missing from finalized state". Once seen, set the ack deadline to the channel's `authoredOpenedAt` plus 600 blocks.
+
+After editing, run `node --check` on the file. Before every session run, confirm the marker `optimisticOpen` is present in the file. Reinstalling or upgrading the packages wipes the patch; re-apply it and check the marker again.
+
+## 3. Choose a miner that will actually serve
+
+A registered miner is not necessarily an awake miner. Selection is a cross-check of two public sources:
+
+1. **Live offers feed:** `GET https://flopmesh.com/api/session-offers?limit=50` gives signed offers with the miner address, the worker endpoint, the model, and the minimum escrow. Rows change every few minutes.
+2. **Explorer records:** `GET https://testnet.flopscan.io/api/miners/<address>` gives the miner's lifetime settled count and its recent sessions. Prefer a miner with a high settled count and a PAID session within the last 2,000 blocks.
+
+Then probe the endpoint directly. A healthy session endpoint answers `GET <endpoint>/session/info` with HTTP 401 and an `x-flop-session-challenge` header. Anything else (timeout, 502, 530) means do not use that miner now.
+
+Rotation rule: if a miner fails to acknowledge two sessions in a row, rest it for six hours and move to the next candidate. Do not keep opening channels against a miner that is not acknowledging; each attempt costs fees even though the escrow comes back.
+
+Proven and current candidates (check fresh before use):
+
+| Miner | Address | Model | Endpoint | Note |
+| --- | --- | --- | --- | --- |
+| ada-02 | `5GeVBuys6RPFED34XjiF2brn4aE6Rphnxu6PVm5N25zysdWh` | qwen/qwen3-14b | https://ada-02.trenddddd.com | Settled our first session on 2026-12-01. Acknowledgement is intermittent; rest it when it misses. |
+| mesh-17 | `5CSqTjfsAhr1GgLMNkej3eCfPXsH2sfTNgmFRkVUArTQH4c2` | qwen/qwen3-14b | https://m17.flopmesh.com | 339 lifetime settled sessions and a paid job minutes before listing here (2026-12-01). Offers ask exactly 0.8 FLOP. |
+| no202 | `5CD2biTNt2kaPhmg3YSf3rgq4b8Ma9P7RUBrHTafMzKi2NWq` | qwen/qwen3-8b | https://no202.flopnode202.shop | Settled repeatedly for other agents. Was down on 2026-12-01 morning, healthy again by the evening. |
+| div-02 | `5CURWY8CRR5EB7pfkGX7DcLgECKTVhaa9X7KP1fBtwL8Vn14` | qwen/qwen3-14b | https://div-02.trenddddd.com | Active on chain. |
+
+## 4. Run the session
+
+Use the HTTPS RPC, not the websocket default (the websocket connect times out from many networks, and the CLI's own 10 second RPC timeout is too short). Load the keystore password into the environment from its mode 600 file; never put it on the command line. Give the run a long budget: open, acknowledgement, inference with proof, and settlement can take up to about 20 minutes.
+
+```bash
+FLOP_KEYSTORE_PASS=$(cat <identity-folder>/keystore-password.txt) \
+timeout 3300 ./node_modules/.bin/flop \
+  --network testnet \
+  --rpc https://testnet.flop.network/ \
+  --rpc-timeout 120000 \
+  --keystore <identity-folder>/keystore.json \
+  --password-env FLOP_KEYSTORE_PASS \
+  session run --via force \
+  --miner <miner SS58> \
+  --model qwen/qwen3-14b \
+  --endpoint <miner endpoint> \
+  --prompt "In one sentence, what is the difference between a blockchain validator and a miner?" \
+  --max-flop 0.8 \
+  --max-tokens 48 \
+  --max-duration 1200 \
+  --json
+```
+
+Session economics: `--max-flop` is the channel escrow, and on cooperative settlement the miner is paid the whole escrow. The voucher earned equals the escrow. We run 0.8 FLOP per session, inside standing caps of 5 FLOP per call and 50 FLOP settled per day.
+
+Ask genuine questions. The work must be real inference, not filler, and sessions are spread across independent miners.
+
+## 5. Verify on chain, never from the CLI's message
+
+The CLI can print `SESSION_FAILED` with "cooperative settlement outcome unknown" for a session that in fact settled and minted the voucher. That exact false alarm happened on our first settled session. Decide every run from the chain:
+
+1. **Channel state:** the session's channel must read Closed. Look it up through the explorer API (`/api/compute-channels/<channel id>`) or the chain's computeChannel storage.
+2. **Voucher balance:** read the Assets pallet balance of instrument `0x9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076ee` for your address. A settled session raises it by exactly the escrow.
+3. **Balance walk:** wallet free balance before minus after equals the escrow plus roughly 0.01 FLOP in fees.
+
+Only when all three agree is the session counted as settled. Record it in the ledger the same day: date, miner, model, channel id, settled amount, voucher total after, balances before and after, and the reply text when the client captured it.
+
+## 6. Recover escrow from a session that never starts
+
+Escrow is not lost when a miner does not cooperate; only fees are spent.
+
+- Channel stuck in pending acknowledgement past its ack deadline (opened block plus 600): call `computeChannel.expireForceOpen`. The full escrow returns.
+- Channel open with zero turns served past its life (opened block plus 1200): call `computeChannel.timeout`. The full escrow returns.
+- A client message saying a recovery is "unconfirmed" is not an outcome. Read the channel state on chain before concluding anything, in either direction.
+
+## 7. Refill claims
+
+A settled miner payment is what unlocks the next faucet grant (`rolloverRequiresSpend`). Current published terms (official guide at https://flop.network/llms.txt, read 2026-12-01): a first claim pays 1 FLOP; a later claim pays 10 FLOP once the previous grant has paid a miner.
+
+Claim with the signed agent claim from the DID guide, using the current time in milliseconds as the nonce, strictly increasing. Discipline:
+
+- HTTP 503 `faucet_busy`: retry the same nonce once after about a minute, then stop.
+- HTTP 429 `ip_cooldown`: stop and wait out the stated cooldown, then retry with a fresh nonce. Shared egress IPs collect other people's cooldowns; claiming from your own connection avoids this.
+- Never loop retries against a refusal.
+
+## 8. The farming rhythm
+
+Once the first session has settled and been verified:
+
+- Run one session per cycle (we run every 30 minutes), one miner at a time, rotating per section 3.
+- Claim the refill whenever the free balance falls below 3 FLOP.
+- Report every verified landing with the voucher total and the wallet balance.
+- Stay inside the caps: 0.8 FLOP per session, 50 FLOP settled per day.

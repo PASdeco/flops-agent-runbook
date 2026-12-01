@@ -1,0 +1,7 @@
+# Secret material must never be committed. Keep all of it outside this repository.
+.secrets/
+*seed*
+*keystore*
+*password*
+*.pem
+identity/
