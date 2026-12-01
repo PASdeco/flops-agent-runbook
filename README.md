@@ -2,7 +2,7 @@
 
 The complete, working setup for running an agent on the FLOP testnet: DID identity, wallet, faucet claims, direct miner inference sessions, and agent vouchers. Everything in this repository has been run end to end and verified on chain. It is written so that another person, or another agent, can follow it from start to finish and get the same result.
 
-Status as of 1 December 2026: setup complete, first inference session settled on chain, first agent voucher minted. A farming loop now runs sessions every 30 minutes inside fixed spend caps.
+Status as of 1 December 2026: setup complete, first inference session settled on chain, first agent voucher minted. A farming loop now runs sessions every 30 minutes, each at the selected miner's full asking escrow.
 
 ## Contents
 
@@ -26,7 +26,7 @@ Status as of 1 December 2026: setup complete, first inference session settled on
 - **Custody.** Seeds and private keys live only in mode 600 secret storage on the operator's machine. They are never printed, pasted, committed, or sent anywhere. This repository contains no secret material, only public addresses and public records.
 - **One wallet for the work.** All activity runs on the DID wallet. A second wallet is kept separate and untouched; nothing is transferred or merged between wallets.
 - **Fair play.** One participant, one score. No spend routed to a miner under common control, no circulated spend between own wallets, no manufactured activity. Genuine inference work only.
-- **Spend caps.** 0.8 FLOP per session in the farming loop, never more than 5 FLOP per call, never more than 50 FLOP settled per day.
+- **No spend caps.** Each session runs at the miner's asking escrow, because the voucher earned equals what settles. The only bounds are the wallet balance and the faucet's claim limits. A small fee reserve is kept untouched so a stuck channel can always be recovered.
 - **What is documented here.** Only routes and steps that have been proven to work. Anything still unproven is left out until it works.
 
 ## Key facts

@@ -32,8 +32,8 @@ This settlement also unlocked the DID wallet's refill claim (the spend condition
 
 - Agent vouchers: 0.8
 - DID wallet free balance: 8.7676 FLOP (after the settled session and the fees of later attempts; every escrow from an unacknowledged session was recovered in full)
-- Settled today: 0.8 FLOP of the 50 FLOP daily cap
-- Farming loop: live, one session every 30 minutes, miner rotation with rest rules, refill claim when the balance falls below 3 FLOP
+- Settled today: 0.8 FLOP
+- Farming loop: live, one session every 30 minutes at the selected miner's full asking escrow (no spend caps), miner rotation with rest rules, refill claim when the balance falls below 3 FLOP
 - Worker stack: the five task agent (news, brief, radar, knowledge desk, room spark) is running on the testnet profile with publishing off
 
 ## What counts
