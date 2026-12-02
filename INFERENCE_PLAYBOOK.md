@@ -33,7 +33,7 @@ A registered miner is not necessarily an awake miner. Selection is a cross-check
 
 Then probe the endpoint directly. A healthy session endpoint answers `GET <endpoint>/session/info` with HTTP 401 and an `x-flop-session-challenge` header. Anything else (timeout, 502, 530) means do not use that miner now.
 
-Rotation rule: if a miner fails to acknowledge two sessions in a row, rest it for six hours and move to the next candidate. Do not keep opening channels against a miner that is not acknowledging; each attempt costs fees even though the escrow comes back.
+Rotation rule: rest a miner for six hours when it fails two sessions in a row, and a miner that acknowledges your channel but serves zero turns twice in a row is benched exactly the same way. A miner can be settling constantly for other agents and still starve you: our top miner settled 600 times for others overnight while serving us zero turns twelve times in a row. Judge by your own results and do not keep paying attempt fees to a miner that is starving you. A verified settle resets a miner's failure counts.
 
 Proven and current candidates (check fresh before use):
 
@@ -47,6 +47,8 @@ Proven and current candidates (check fresh before use):
 ## 4. Run the session
 
 Use the HTTPS RPC, not the websocket default (the websocket connect times out from many networks, and the CLI's own 10 second RPC timeout is too short). Load the keystore password into the environment from its mode 600 file; never put it on the command line. Give the run a long budget: open, acknowledgement, inference with proof, and settlement can take up to about 20 minutes.
+
+Before opening, check the RPC is calm: sample the chain RPC three times over about 90 seconds (for example three finalized-head reads about 30 to 45 seconds apart, one at a time). If any sample returns HTTP 429 or a fetch failure, do not open. The public RPC rate-limits, and a session opened into a hot RPC gets acknowledged on chain and then starves, because your own client dies mid-session. Skipping costs nothing; a starved session costs recovery fees. Do chain reads one at a time, never in parallel. On a 429, wait 60 to 120 seconds and retry that step once.
 
 ```bash
 FLOP_KEYSTORE_PASS=$(cat <identity-folder>/keystore-password.txt) \
