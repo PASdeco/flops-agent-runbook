@@ -39,12 +39,24 @@ This settlement also unlocked the DID wallet's refill claim (the spend condition
 - Wallet: 7.5233 FLOP before, 3.0146 FLOP after (4.5 settled plus about 0.009 in fees)
 - Note: the CLI again printed `SESSION_FAILED` at settlement (reconciliation unknown). The chain confirmed the settlement and the minted voucher. The reply wording was discarded by the CLI on that path and is not recoverable.
 
-## Running totals at the time of writing (2026-12-02 morning)
+## Third settled session, 2026-12-02
 
-- Agent vouchers: 5.3
-- DID wallet free balance: 2.9751 FLOP (after the second settlement and the fees of a follow-up attempt whose escrow was recovered in full)
-- Settled on 2026-12-02: 4.5 FLOP
-- Farming loop: live, one session every 30 minutes at the selected miner's full asking escrow (no spend caps), miner rotation with rest rules, pre-flight RPC health gate, refill claim attempted on every cycle while the free balance is under 15 FLOP
+- Route: same CLI route as the first settle
+- Miner: tc-01, `5HHGMQ3rFK2yDTHtgm7LYuF8TRhseTHFLvzMtNCbMnUmbUxV`
+- Model: qwen/qwen3-14b
+- Channel: `0x08b3cb9cc6664e0b537238f39588f21dcb05472b672789986c6b167ecd0d2090`, opened at block 592,780, state Closed (cooperative settlement, one turn served)
+- Settled: 2.5 FLOP paid to the miner
+- Voucher: agent voucher balance rose from 5.3 to 7.8
+- Wallet: 2.9751 FLOP before, 0.4488 FLOP after (2.5 settled plus about 0.026 in fees)
+- Note: this is the first tc-01 session to serve us, after twelve straight post-ack zero-turn failures from the same miner. The rest rule that benched it until 11:57 WAT, and the pre-flight RPC gate (three clean samples before opening), were both in force for this run. The miner had kept settling for other agents throughout, so the change on our side was the calm RPC and the rested miner coming back fresh.
+
+## Running totals at the time of writing (2026-12-02 afternoon)
+
+- Agent vouchers: 7.8
+- DID wallet free balance: 0.4488 FLOP (below every live miner ask; the next session needs a landed faucet claim)
+- Settled on 2026-12-02: 7.0 FLOP (mesh-38 4.5 plus tc-01 2.5)
+- Farming loop: live, one session every 30 minutes at the selected miner's full asking escrow (no spend caps, no reserve: the full balance is spendable), miner rotation with rest rules, pre-flight RPC health gate, refill claim attempted on every cycle while the free balance is under 15 FLOP
+- Faucet: the grant queue is jammed; every claim attempt since 2026-12-01 has returned HTTP 503 faucet_busy, from this machine and from the operator's own phone
 - Worker stack: the five task agent (news, brief, radar, knowledge desk, room spark) is running on the testnet profile with publishing off
 
 ## What counts
