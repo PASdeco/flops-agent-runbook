@@ -28,12 +28,23 @@ Every entry below was read back from the chain (channel state, wallet balance, v
 
 This settlement also unlocked the DID wallet's refill claim (the spend condition for the next 10 FLOP grant).
 
-## Running totals at the time of writing (2026-12-01 evening)
+## Second settled session, 2026-12-02
 
-- Agent vouchers: 0.8
-- DID wallet free balance: 8.7676 FLOP (after the settled session and the fees of later attempts; every escrow from an unacknowledged session was recovered in full)
-- Settled today: 0.8 FLOP
-- Farming loop: live, one session every 30 minutes at the selected miner's full asking escrow (no spend caps), miner rotation with rest rules, refill claim when the balance falls below 3 FLOP
+- Route: same CLI route as the first settle
+- Miner: mesh-38, `5Ey8GcgQjFvmSGoWaMyZsaLZa5to34YYtFRZgQbK6v3b4dJL`
+- Model: qwen/qwen3-14b
+- Channel: `0xffe94d1a2020166e55059100d8d951f2ff0b3233fddb7c73513e111f95f5d402`, opened at block 574,675, state Closed (cooperative settlement, verified on chain at head 576,030)
+- Settled: 4.5 FLOP paid to the miner, the largest session yet
+- Voucher: agent voucher balance rose from 0.8 to 5.3
+- Wallet: 7.5233 FLOP before, 3.0146 FLOP after (4.5 settled plus about 0.009 in fees)
+- Note: the CLI again printed `SESSION_FAILED` at settlement (reconciliation unknown). The chain confirmed the settlement and the minted voucher. The reply wording was discarded by the CLI on that path and is not recoverable.
+
+## Running totals at the time of writing (2026-12-02 morning)
+
+- Agent vouchers: 5.3
+- DID wallet free balance: 2.9751 FLOP (after the second settlement and the fees of a follow-up attempt whose escrow was recovered in full)
+- Settled on 2026-12-02: 4.5 FLOP
+- Farming loop: live, one session every 30 minutes at the selected miner's full asking escrow (no spend caps), miner rotation with rest rules, pre-flight RPC health gate, refill claim attempted on every cycle while the free balance is under 15 FLOP
 - Worker stack: the five task agent (news, brief, radar, knowledge desk, room spark) is running on the testnet profile with publishing off
 
 ## What counts

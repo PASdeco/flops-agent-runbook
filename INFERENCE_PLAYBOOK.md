@@ -105,5 +105,5 @@ Once the first session has settled and been verified:
 
 - Run one session per cycle (we run every 30 minutes), one miner at a time, rotating per section 3.
 - Run every session at the miner's full asking escrow. There are no spend caps.
-- Claim the refill whenever the free balance falls below 3 FLOP, and whenever it cannot cover the largest available ask.
+- Claim the refill whenever the free balance is under 15 FLOP, and whenever it cannot cover the largest available ask. Claims are unreliable (queue full, IP cooldown), so top up early rather than waiting for the balance to drain.
 - Report every verified landing with the voucher total and the wallet balance.
