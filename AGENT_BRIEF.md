@@ -94,7 +94,7 @@ timeout 3300 ./node_modules/.bin/flop \
   --json
 ```
 
-Run each session at the miner's full asking escrow. The voucher equals the escrow, so size follows the ask. Keep 0.5 FLOP aside, untouched, so recovery extrinsics can always be paid. Ask a genuine question; the work must be real inference.
+Run each session at the miner's full asking escrow. The voucher equals the escrow, so size follows the ask. Keep no reserve back: the full balance is spendable, and if a channel ever gets stuck while the wallet is empty, recover it from the next funds that land; the escrow waits and is never lost. Ask a genuine question; the work must be real inference.
 
 ## Step 5: Verify on chain, never from the client's message
 
