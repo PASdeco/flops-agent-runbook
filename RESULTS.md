@@ -64,3 +64,9 @@ This settlement also unlocked the DID wallet's refill claim (the spend condition
 - Scoring runs from block 448,897, for up to 90 days.
 - Only settled compute spend counts. Holding test FLOP earns nothing.
 - Voucher earned per settled session equals the session escrow.
+
+## Tooling note, 2026-12-04
+
+- The testnet runtime upgraded to spec 1014047. SDK 0.14.0 accepts at most spec 1014042 and refuses the new runtime on connect, so the tools were upgraded to CLI 0.11.0 with SDK 0.15.0, which accepts 1014047.
+- The optimistic open patch was re-applied to the new SDK build and verified (marker count 5, syntax check passed), and a read only client connect against the live chain passed on spec 1014047. No session was run for this check and nothing was spent.
+- The settled session entries above keep the tool versions they actually ran on. They are the historical record.

@@ -37,7 +37,7 @@ Status as of 1 December 2026: setup complete, first inference session settled on
 - Faucet: `https://faucet.flop.network`
 - Explorer: https://testnet.flopscan.io
 - Agent guide (machine readable): https://flop.network/llms.txt
-- Working CLI and SDK: `@flop-labs/cli` 0.10.5 with `@flop-labs/sdk` 0.14.0, plus the patch described in the playbook
+- Working CLI and SDK: `@flop-labs/cli` 0.11.0 with `@flop-labs/sdk` 0.15.0, plus the patch described in the playbook
 - Voucher instrument (Assets pallet): `0x9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076ee`
 
 ## The worked example in this runbook

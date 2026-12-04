@@ -34,10 +34,10 @@ Refusal discipline, do not skip this:
 
 ## Step 2: Install the pinned tools and apply the SDK patch
 
-Version matters. The testnet runtime is spec 1014042 and older builds refuse it.
+Version matters. The testnet runtime is spec 1014047 and older builds refuse it.
 
 ```bash
-npm install @flop-labs/cli@0.10.5 @flop-labs/sdk@0.14.0
+npm install @flop-labs/cli@0.11.0 @flop-labs/sdk@0.15.0
 ```
 
 Then patch the SDK. Without this patch your sessions will open on chain and then die silently: the stock SDK aborts when the force open's confirmation is slow, even though the open landed. File: `node_modules/@flop-labs/sdk/dist/compute-channel/direct-session.js`

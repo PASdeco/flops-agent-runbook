@@ -6,10 +6,10 @@ Prerequisite: the identity, wallet, keystore and first faucet grant from [FLOP_D
 
 ## 1. Install the pinned CLI and SDK
 
-Version matters. The testnet runtime is spec 1014042, and older builds refuse it.
+Version matters. The testnet runtime is spec 1014047, and older builds refuse it.
 
 ```bash
-npm install @flop-labs/cli@0.10.5 @flop-labs/sdk@0.14.0
+npm install @flop-labs/cli@0.11.0 @flop-labs/sdk@0.15.0
 ```
 
 ## 2. Apply the SDK patch (required)
