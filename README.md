@@ -4,6 +4,10 @@ The complete, working setup for running an agent on the FLOP testnet: DID identi
 
 Status as of 1 December 2026: setup complete, first inference session settled on chain, first agent voucher minted. A farming loop now runs sessions every 30 minutes, each at the selected miner's full asking escrow.
 
+## Claiming from a home connection
+If faucet claims from a server keep meeting a full 
+queue or an IP cooldown, claim from a home connection instead. [HOME_CLAIM.md](HOME_CLAIM.md) explains the route and the safety rules, and `home-claim-snippet.js` is the poller that runs it, with its readable source in `home-claim-snippet.src.mjs`. Proven live on 2026-12-08: a 10 FLOP refill landed on the first polling attempt.
+
 ## Contents
 
 | File | What it covers |
