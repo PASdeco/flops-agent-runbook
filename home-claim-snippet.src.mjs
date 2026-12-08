@@ -7,13 +7,22 @@
 // Test: node home-claim-snippet-shareable.test.mjs (never prints secrets).
 //
 // This version works with ANY standard Polkadot keystore: ed25519, sr25519
-// and ecdsa, the types Polkadot.js and SubWallet create. It is not tied to
-// one wallet: after unlock it shows you the wallet address the keystore
-// opens (and the DID as well, for ed25519 wallets), and polling only starts
-// once you tick "This is my wallet" to confirm the wallet shown is yours.
+// and ecdsa, the types Polkadot.js and SubWallet create. It also opens the
+// "export all accounts" batch backups (encoding content "batch-pkcs8") that
+// Polkadot.js and SubWallet produce: the outer blob is the standard
+// jsonEncrypt envelope over a JSON list of ordinary single-account
+// keystores, exactly as @polkadot/ui-keyring's backupAccounts builds it and
+// restoreAccounts reads it back. A batch holding several accounts shows a
+// picker; the account you pick is the one shown for confirmation.
+// It is not tied to one wallet: after unlock it shows you the wallet
+// address the keystore opens (and the DID as well, for ed25519 wallets),
+// and polling only starts once you tick "This is my wallet" to confirm
+// the wallet shown is yours.
 //
 // What it does:
 //  - Reads a Polkadot keystore file (wallet.json) that YOU pick, on YOUR machine.
+//    A batch backup (export all accounts) opens the same way; if it holds
+//    several accounts, you pick the one to claim with.
 //  - Unlocks it with a password YOU type, only inside this tab.
 //  - Shows the wallet address derived from the keystore, for you to check.
 //  - Polls the official Flop faucet (faucet.flop.network) every 8 to 14 seconds
@@ -31,7 +40,8 @@
 // the chat.flop.network origin, so a local file or any other page cannot reach
 // it. That is the faucet's own rule, checked live on 2026-12-07.
 import { Keyring } from '@polkadot/keyring';
-import { cryptoWaitReady } from '@polkadot/util-crypto';
+import { cryptoWaitReady, jsonDecrypt } from '@polkadot/util-crypto';
+import { u8aToString } from '@polkadot/util';
 
 const GENESIS = '0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800';
 const FAUCET = 'https://faucet.flop.network';
@@ -101,6 +111,82 @@ async function unlockKeystore(json, password) {
   return pair;
 }
 
+// A batch backup ("export all accounts" from Polkadot.js or SubWallet) has
+// encoding content "batch-pkcs8" and no top-level address. Its outer blob
+// is the standard jsonEncrypt envelope (scrypt + xsalsa20-poly1305, the
+// same envelope a single keystore uses) over the UTF-8 JSON of an array of
+// ordinary single-account keystore JSONs. This mirrors @polkadot/ui-keyring:
+// backupAccounts builds it with jsonEncrypt(..., ['batch-pkcs8'], password)
+// and restoreAccounts reads it back with jsonDecrypt. The accounts inside
+// are encrypted with the same password (SubWallet uses one master password
+// for the whole wallet), so the typed password unlocks each inner pair too.
+function isBatchJson(json) {
+  return !!json && typeof json === 'object' &&
+    Array.isArray(json.encoding?.content) && json.encoding.content.includes('batch-pkcs8');
+}
+
+async function unlockBatch(json, password) {
+  if (typeof json.encoded !== 'string') {
+    throw new Error('That file is not a keystore (no encoded field).');
+  }
+  await initCrypto();
+  let decrypted;
+  try {
+    decrypted = jsonDecrypt(json, password);
+  } catch (e) {
+    throw new Error('Wrong password for this backup file, or the file is damaged.');
+  }
+  let list;
+  try {
+    list = JSON.parse(u8aToString(decrypted));
+  } catch (e) {
+    throw new Error('That backup file decrypted but its contents are not readable.');
+  }
+  if (!Array.isArray(list) || list.length === 0) {
+    throw new Error('That backup file holds no accounts this tool can open.');
+  }
+  // The file's own account list (address + meta) is the cross-check for the
+  // accounts found inside, and the source of their display names.
+  const listed = Array.isArray(json.accounts) ? json.accounts : [];
+  const entries = [];
+  const seen = new Set();
+  for (const item of list) {
+    let inner = item;
+    if (typeof item === 'string') {
+      try { inner = JSON.parse(item); } catch (e) { continue; }
+    }
+    if (!inner || typeof inner !== 'object' || typeof inner.encoded !== 'string') continue;
+    let pair;
+    try {
+      pair = await unlockKeystore(inner, password);
+    } catch (e) {
+      throw new Error('This backup holds an account that does not open with this password.');
+    }
+    if (seen.has(pair.address)) continue;
+    seen.add(pair.address);
+    const match = listed.find((a) => a && a.address === pair.address);
+    if (listed.length > 0 && !match) {
+      throw new Error('An account inside this backup does not match the account list in the file. Stopped.');
+    }
+    const name = (match && typeof match.meta?.name === 'string' && match.meta.name) ||
+      (typeof inner.meta?.name === 'string' ? inner.meta.name : '');
+    entries.push({ pair, name });
+  }
+  if (entries.length === 0) {
+    throw new Error('That backup file holds no accounts this tool can open.');
+  }
+  return entries;
+}
+
+// Unlock whatever keystore file was picked. Always resolves to a list of
+// { pair, name } entries: one entry for a single-account file, one per
+// account for a batch backup.
+async function unlockFile(json, password) {
+  if (isBatchJson(json)) return unlockBatch(json, password);
+  const pair = await unlockKeystore(json, password);
+  return [{ pair, name: typeof json.meta?.name === 'string' ? json.meta.name : '' }];
+}
+
 function signClaim(pair, nonce) {
   const address = pair.address;
   const message = `flop-faucet-agent/v1|${GENESIS}|${address}|${nonce}`;
@@ -108,7 +194,7 @@ function signClaim(pair, nonce) {
   return { address, nonce: String(nonce), signature: '0x' + u8aToHex(sig) };
 }
 
-export { unlockKeystore, signClaim, didFromPubkey, initCrypto, GENESIS };
+export { unlockKeystore, unlockFile, unlockBatch, isBatchJson, signClaim, didFromPubkey, initCrypto, GENESIS };
 
 // ---- Panel and polling. Runs only when pasted into a browser tab. ----
 (function () {
@@ -130,6 +216,7 @@ export { unlockKeystore, signClaim, didFromPubkey, initCrypto, GENESIS };
     '<div><button id="fhc-unlock" disabled style="padding:7px 12px">Unlock + verify</button> ' +
     '<button id="fhc-start" disabled style="padding:7px 12px">Start polling</button> ' +
     '<button id="fhc-stop" disabled style="padding:7px 12px">Stop</button></div>' +
+    '<div id="fhc-pickwrap" style="margin:8px 0;display:none"><label>Account in this backup:<br><select id="fhc-pick" style="width:100%;padding:6px;box-sizing:border-box"></select></label></div>' +
     '<div id="fhc-id" style="margin:8px 0;word-break:break-all"></div>' +
     '<div style="margin:8px 0"><label><input id="fhc-confirm" type="checkbox"> This is my wallet</label></div>' +
     '<div>Attempts: <span id="fhc-count">0</span> &nbsp; Last: <span id="fhc-last">-</span></div>' +
@@ -146,6 +233,7 @@ export { unlockKeystore, signClaim, didFromPubkey, initCrypto, GENESIS };
 
   let pair = null;
   let walletAddress = null;
+  let unlockedEntries = [];
   let running = false;
   let timer = null;
   let attempts = 0;
@@ -262,6 +350,36 @@ export { unlockKeystore, signClaim, didFromPubkey, initCrypto, GENESIS };
     timer = setTimeout(pollLoop, waitMs);
   }
 
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // Show one unlocked account as the wallet to be confirmed. The confirm
+  // box resets every time the shown account changes.
+  function showPair(entry) {
+    pair = entry.pair;
+    walletAddress = pair.address;
+    $('fhc-confirm').checked = false;
+    let idHtml = 'Wallet: <b>' + walletAddress + '</b>';
+    if (entry.name) idHtml += '<br>Account name: ' + escapeHtml(entry.name);
+    if (pair.type === 'ed25519') {
+      idHtml += '<br>DID: <b>' + didFromPubkey(pair.publicKey) + '</b>';
+    } else {
+      idHtml += '<br>This wallet signs with ' + pair.type + '. The claim needs only the wallet address, so there is no DID line for this wallet type.';
+    }
+    $('fhc-id').innerHTML = idHtml;
+    updateStart();
+  }
+
+  $('fhc-pick').addEventListener('change', () => {
+    if (running) return;
+    const entry = unlockedEntries[Number($('fhc-pick').value)];
+    if (entry) {
+      showPair(entry);
+      log('Account picked. Check the wallet shown is the one to claim with.');
+    }
+  });
+
   $('fhc-unlock').addEventListener('click', async () => {
     const file = $('fhc-file').files[0];
     const password = $('fhc-pass').value;
@@ -270,24 +388,31 @@ export { unlockKeystore, signClaim, didFromPubkey, initCrypto, GENESIS };
     setStatus('unlocking, this takes a second');
     try {
       const json = JSON.parse(await file.text());
-      pair = await unlockKeystore(json, password);
-      walletAddress = pair.address;
+      unlockedEntries = await unlockFile(json, password);
       $('fhc-pass').value = '';
-      $('fhc-confirm').checked = false;
-      let idHtml = 'Wallet: <b>' + walletAddress + '</b>';
-      if (pair.type === 'ed25519') {
-        idHtml += '<br>DID: <b>' + didFromPubkey(pair.publicKey) + '</b>';
+      const pick = $('fhc-pick');
+      pick.innerHTML = '';
+      if (unlockedEntries.length > 1) {
+        unlockedEntries.forEach((entry, i) => {
+          const opt = document.createElement('option');
+          opt.value = String(i);
+          opt.textContent = (entry.name ? entry.name + ' - ' : '') + entry.pair.address;
+          pick.appendChild(opt);
+        });
+        $('fhc-pickwrap').style.display = '';
+        log('This backup holds ' + unlockedEntries.length + ' accounts. Pick the one to claim with in the list above.');
       } else {
-        idHtml += '<br>This wallet signs with ' + pair.type + '. The claim needs only the wallet address, so there is no DID line for this wallet type.';
+        $('fhc-pickwrap').style.display = 'none';
       }
-      $('fhc-id').innerHTML = idHtml;
+      showPair(unlockedEntries[0]);
       log('Unlocked. Check the wallet above is yours, tick "This is my wallet", then start polling.');
       setStatus('unlocked. Confirm the wallet is yours to start polling.');
-      updateStart();
       faucetStatus();
     } catch (e) {
       pair = null;
       walletAddress = null;
+      unlockedEntries = [];
+      $('fhc-pickwrap').style.display = 'none';
       updateStart();
       log('Unlock failed: ' + e.message);
       setStatus('unlock failed');
@@ -310,6 +435,8 @@ export { unlockKeystore, signClaim, didFromPubkey, initCrypto, GENESIS };
   $('fhc-stop').addEventListener('click', () => {
     pair = null;
     walletAddress = null;
+    unlockedEntries = [];
+    $('fhc-pickwrap').style.display = 'none';
     $('fhc-pass').value = '';
     $('fhc-confirm').checked = false;
     log('Stopped. Key unlocked state cleared. Unlock again to restart.');

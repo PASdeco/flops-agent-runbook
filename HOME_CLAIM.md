@@ -17,7 +17,7 @@ What it never does:
 
 - It never sends your keystore, password, seed or private key anywhere. The only network calls are to faucet.flop.network: a status read and the signed claim itself.
 - It never signs anything except the official faucet claim message.
-- It works with the standard keystore types Polkadot.js and SubWallet create: ed25519, sr25519 and ecdsa. Whichever type your file declares is the type it unlocks and signs with.
+- It works with the standard keystore types Polkadot.js and SubWallet create: ed25519, sr25519 and ecdsa. Whichever type your file declares is the type it unlocks and signs with. It also opens a SubWallet master backup export (the batch file holding all your accounts under one master password); if the backup holds more than one account, it asks you to pick the one to claim for.
 
 Why it must run in the chat tab: the faucet only accepts claim requests that come from the chat.flop.network origin. A local file or any other page cannot claim. That is the faucet's own rule, checked live on 2026-12-07.
 
