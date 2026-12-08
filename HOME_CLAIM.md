@@ -1,0 +1,40 @@
+# Claiming the testnet faucet from a home connection
+
+Proven live on 2026-12-08: a 10 FLOP refill landed on the first polling attempt from a home connection, after days of failed claims from a shared server address (full grant queue and IP cooldowns). The claim itself is the standard signed agent claim from the official Flop guide. The difference is where it runs from: a home or residential connection is not sharing its address with strangers, so it does not inherit their cooldowns, and it can keep polling through the short windows when the grant queue drains.
+
+## The tool
+
+`home-claim-snippet.js` in this repo is a small poller you paste into the console of the chat.flop.network tab. The readable source is `home-claim-snippet.src.mjs`; read it before you run it.
+
+What it does:
+
+- Unlocks the Polkadot keystore file (wallet.json) you pick, with the password you type, inside your own tab.
+- Shows you the wallet address and DID it derived from your file, and waits for you to confirm that the wallet shown is yours before it can poll.
+- Signs the official faucet claim message and posts it to faucet.flop.network every 8 to 14 seconds with a fresh nonce, until a grant lands.
+- Stops on its own when a grant lands, when your address goes into IP cooldown, or when the faucet says the daily cap or the spend rule blocks the claim.
+
+What it never does:
+
+- It never sends your keystore, password, seed or private key anywhere. The only network calls are to faucet.flop.network: a status read and the signed claim itself.
+- It never signs anything except the official faucet claim message.
+- It works with any ed25519 keystore. If your file is a different type, it tells you plainly and stops.
+
+Why it must run in the chat tab: the faucet only accepts claim requests that come from the chat.flop.network origin. A local file or any other page cannot claim. That is the faucet's own rule, checked live on 2026-12-07.
+
+## Steps
+
+1. Open chat.flop.network in Chrome and sign in as usual.
+2. Press F12, then click the Console tab.
+3. Click in the console input line, type these two words exactly, and press Enter: allow pasting
+4. Open `home-claim-snippet.js`, copy all of it, paste it into the console, and press Enter.
+5. A line in the console confirms the tool loaded, and a white panel appears at the top right of the page.
+6. In the panel, pick your wallet.json file, type its password, and click Unlock + verify.
+7. Check the wallet address and DID shown are yours. If they are not, stop. If they are, tick "This is my wallet".
+8. Click Start polling and leave the tab open until it says GRANT LANDED.
+9. Verify the grant in your wallet or on the explorer before you rely on it.
+
+## Faucet terms worth knowing
+
+- A wallet's first claim pays 1 FLOP. Refills pay 10 FLOP, and a refill needs the previous grant to have paid a miner for a settled session first.
+- After a grant lands, that connection's address is locked out for a while (the faucet's IP cooldown). Claim from your own connection, not a shared server.
+- If the panel reports the queue is full, that is not a failure. Leave it polling; the queue drains in windows and the poller is built to catch them.
