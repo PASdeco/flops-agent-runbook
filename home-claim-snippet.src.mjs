@@ -2,26 +2,27 @@
 // Paste the BUILT file (home-claim-snippet-shareable.js) into the console of
 // the chat.flop.network tab. Do not paste this source.
 // Build: ./node_modules/.bin/esbuild home-claim-snippet-shareable.src.mjs --bundle --minify --format=iife --outfile=home-claim-snippet-shareable.js
-// Run from ~/workspace/flops-labs/aturu (esbuild, tweetnacl, scrypt-js and
-// @noble/hashes live in its node_modules).
+// Run from ~/workspace/flops-labs/aturu (esbuild, @polkadot/keyring and
+// @polkadot/util-crypto live in its node_modules).
 // Test: node home-claim-snippet-shareable.test.mjs (never prints secrets).
 //
-// This version works with ANY ed25519 Polkadot keystore. It is not tied to one
-// wallet: after unlock it shows you the wallet address and DID that the
-// keystore opens, and polling only starts once you tick "This is my wallet"
-// to confirm the wallet shown is yours.
+// This version works with ANY standard Polkadot keystore: ed25519, sr25519
+// and ecdsa, the types Polkadot.js and SubWallet create. It is not tied to
+// one wallet: after unlock it shows you the wallet address the keystore
+// opens (and the DID as well, for ed25519 wallets), and polling only starts
+// once you tick "This is my wallet" to confirm the wallet shown is yours.
 //
 // What it does:
 //  - Reads a Polkadot keystore file (wallet.json) that YOU pick, on YOUR machine.
 //  - Unlocks it with a password YOU type, only inside this tab.
-//  - Shows the wallet address and DID derived from the keystore, for you to check.
+//  - Shows the wallet address derived from the keystore, for you to check.
 //  - Polls the official Flop faucet (faucet.flop.network) every 8 to 14 seconds
 //    with a fresh signed claim, until a grant lands.
 //  - Stops on its own when a grant lands, when the IP is in cooldown, or when
 //    the faucet says the daily cap or the spend rule blocks it.
 //
 // What it never does:
-//  - It never sends your keystore, your password, your seed or your DID secret
+//  - It never sends your keystore, your password, your seed or your secret
 //    anywhere. The only network call is a signed claim POST to faucet.flop.network
 //    and a status GET to faucet.flop.network/limits.
 //  - It never signs anything except the official faucet claim message.
@@ -29,37 +30,17 @@
 // Why it must run in the chat tab: the faucet only accepts claim requests from
 // the chat.flop.network origin, so a local file or any other page cannot reach
 // it. That is the faucet's own rule, checked live on 2026-12-07.
-import nacl from 'tweetnacl';
-import scryptPkg from 'scrypt-js';
-import { blake2b } from '@noble/hashes/blake2.js';
-const { syncScrypt } = scryptPkg;
+import { Keyring } from '@polkadot/keyring';
+import { cryptoWaitReady } from '@polkadot/util-crypto';
 
 const GENESIS = '0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800';
 const FAUCET = 'https://faucet.flop.network';
 const CLAIM_PATH = '/v1/testnet/agent-claims';
 const SS58_FORMAT = 42;
-const ALLOWED_SCRYPT = [
-  { N: 8192, p: 10, r: 8 }, { N: 16384, p: 5, r: 8 }, { N: 32768, p: 3, r: 8 },
-  { N: 32768, p: 1, r: 8 }, { N: 65536, p: 2, r: 8 }, { N: 131072, p: 1, r: 8 }
-];
-// PKCS8 header for an ed25519 seed, as written by the Polkadot keystore format.
-const PKCS8_HEADER = [0x30, 0x53, 0x02, 0x01, 0x01, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20];
 const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
-function hexToU8a(hex) {
-  const clean = hex.startsWith('0x') ? hex.slice(2) : hex;
-  const out = new Uint8Array(clean.length / 2);
-  for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.substr(i * 2, 2), 16);
-  return out;
-}
 function u8aToHex(u8a) {
   return Array.from(u8a).map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-function b64ToU8a(b64) {
-  const bin = atob(b64.replace(/\s/g, ''));
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
 }
 function base58Encode(bytes) {
   let zeros = 0;
@@ -85,63 +66,49 @@ function didFromPubkey(pubkey) {
   prefixed.set(pubkey, 2);
   return 'did:key:z' + base58Encode(prefixed);
 }
-function addressFromPubkey(pubkey) {
-  // SS58 (format 42): base58(format byte || public key || first 2 bytes of
-  // blake2b-512('SS58PRE' || format byte || public key)).
-  const data = new Uint8Array(1 + pubkey.length);
-  data[0] = SS58_FORMAT;
-  data.set(pubkey, 1);
-  const prefix = new TextEncoder().encode('SS58PRE');
-  const full = new Uint8Array(prefix.length + data.length);
-  full.set(prefix);
-  full.set(data, prefix.length);
-  const hash = blake2b(full, { dkLen: 64 });
-  const payload = new Uint8Array(data.length + 2);
-  payload.set(data);
-  payload.set(hash.subarray(0, 2), data.length);
-  return base58Encode(payload);
+
+// The sr25519 and ecdsa signers live in a WASM module that must finish
+// initialising before any pair can sign. Safe to call more than once.
+async function initCrypto() {
+  await cryptoWaitReady();
 }
 
-// Decode a Polkadot JSON keystore with a password. Returns the keypair.
-// Throws with a plain message on a wrong password or a bad file.
-function decodeKeystore(json, password) {
-  if (!json || typeof json.encoded !== 'string') throw new Error('That file is not a keystore (no encoded field).');
-  if (!Array.isArray(json.encoding?.content) || !json.encoding.content.includes('ed25519')) {
-    throw new Error('That keystore is not an ed25519 keystore.');
+// Unlock a Polkadot JSON keystore with a password, using whatever crypto
+// type the file itself declares (ed25519, sr25519 or ecdsa). Returns the
+// unlocked pair. Throws with a plain message on a wrong password, a file
+// that is not a keystore, or an unsupported encoding.
+async function unlockKeystore(json, password) {
+  if (!json || typeof json !== 'object' || typeof json.encoded !== 'string' || typeof json.address !== 'string') {
+    throw new Error('That file is not a keystore (no encoded field).');
   }
-  if (!json.encoding.type?.includes('scrypt') || !json.encoding.type?.includes('xsalsa20-poly1305')) {
+  if (!Array.isArray(json.encoding?.content) || !json.encoding.content.includes('pkcs8')) {
     throw new Error('That keystore uses an encoding this tool does not support.');
   }
-  const raw = json.encoded.startsWith('0x') ? hexToU8a(json.encoded) : b64ToU8a(json.encoded);
-  if (raw.length < 44 + 24 + 16) throw new Error('That keystore file looks truncated.');
-  const salt = raw.subarray(0, 32);
-  const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
-  const N = view.getUint32(32, true);
-  const p = view.getUint32(36, true);
-  const r = view.getUint32(40, true);
-  if (!ALLOWED_SCRYPT.some((a) => a.N === N && a.p === p && a.r === r)) {
-    throw new Error('That keystore uses scrypt settings outside the safe list. Stopped.');
+  await initCrypto();
+  const keyring = new Keyring({ ss58Format: SS58_FORMAT });
+  let pair;
+  try {
+    pair = keyring.addFromJson(json);
+  } catch (e) {
+    throw new Error('That keystore uses an encoding this tool does not support.');
   }
-  const derived = syncScrypt(new TextEncoder().encode(password), salt, N, r, p, 64);
-  const nonce = raw.subarray(44, 68);
-  const ciphertext = raw.subarray(68);
-  const plain = nacl.secretbox.open(ciphertext, nonce, derived.subarray(0, 32));
-  if (!plain) throw new Error('Wrong password, or that file is not your keystore.');
-  for (let i = 0; i < PKCS8_HEADER.length; i++) {
-    if (plain[i] !== PKCS8_HEADER[i]) throw new Error('That keystore did not decode to an ed25519 seed. Stopped.');
+  try {
+    pair.decodePkcs8(password);
+  } catch (e) {
+    throw new Error('Wrong password, or that file is not your keystore.');
   }
-  const seed = plain.subarray(16, 48);
-  const pair = nacl.sign.keyPair.fromSeed(seed);
+  if (pair.isLocked) throw new Error('Wrong password, or that file is not your keystore.');
   return pair;
 }
 
-function signClaim(pair, address, nonce) {
+function signClaim(pair, nonce) {
+  const address = pair.address;
   const message = `flop-faucet-agent/v1|${GENESIS}|${address}|${nonce}`;
-  const sig = nacl.sign.detached(new TextEncoder().encode(message), pair.secretKey);
+  const sig = pair.sign(new TextEncoder().encode(message));
   return { address, nonce: String(nonce), signature: '0x' + u8aToHex(sig) };
 }
 
-export { decodeKeystore, signClaim, didFromPubkey, addressFromPubkey, GENESIS };
+export { unlockKeystore, signClaim, didFromPubkey, initCrypto, GENESIS };
 
 // ---- Panel and polling. Runs only when pasted into a browser tab. ----
 (function () {
@@ -157,10 +124,10 @@ export { decodeKeystore, signClaim, didFromPubkey, addressFromPubkey, GENESIS };
   panel.innerHTML =
     '<b>Flop home claim poller</b>' +
     '<div style="margin:6px 0;color:#444">Polls the official Flop faucet from this tab every 8 to 14 seconds until a grant lands. Your keystore and password never leave this tab. It only talks to faucet.flop.network.</div>' +
-    '<div>Status: <span id="fhc-status">waiting for keystore</span></div>' +
+    '<div>Status: <span id="fhc-status">preparing the crypto, one moment</span></div>' +
     '<div style="margin:8px 0"><label>Keystore file (wallet.json):<br><input id="fhc-file" type="file" accept=".json,application/json" style="width:100%"></label></div>' +
     '<div style="margin:8px 0"><label>Keystore password:<br><input id="fhc-pass" type="password" autocomplete="off" style="width:100%;padding:6px;box-sizing:border-box"></label></div>' +
-    '<div><button id="fhc-unlock" style="padding:7px 12px">Unlock + verify</button> ' +
+    '<div><button id="fhc-unlock" disabled style="padding:7px 12px">Unlock + verify</button> ' +
     '<button id="fhc-start" disabled style="padding:7px 12px">Start polling</button> ' +
     '<button id="fhc-stop" disabled style="padding:7px 12px">Stop</button></div>' +
     '<div id="fhc-id" style="margin:8px 0;word-break:break-all"></div>' +
@@ -189,6 +156,17 @@ export { decodeKeystore, signClaim, didFromPubkey, addressFromPubkey, GENESIS };
     $('fhc-start').disabled = !(pair && $('fhc-confirm').checked);
   }
 
+  // The signers (sr25519 and ecdsa especially) need their crypto module
+  // ready before any unlock can work. Unlock stays disabled until then.
+  initCrypto().then(() => {
+    $('fhc-unlock').disabled = false;
+    setStatus('waiting for keystore');
+    log('Ready. Pick wallet.json, type the password, unlock, check the wallet shown is yours, tick "This is my wallet", then start polling.');
+  }).catch((e) => {
+    setStatus('the crypto failed to start in this tab');
+    log('The crypto module did not start (' + e.message + '). Reload the tab and paste again.');
+  });
+
   async function faucetStatus() {
     try {
       const res = await fetch(FAUCET + '/limits');
@@ -200,7 +178,7 @@ export { decodeKeystore, signClaim, didFromPubkey, addressFromPubkey, GENESIS };
   }
 
   async function claimOnce(nonce) {
-    const body = signClaim(pair, walletAddress, nonce);
+    const body = signClaim(pair, nonce);
     const res = await fetch(FAUCET + CLAIM_PATH, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -292,11 +270,17 @@ export { decodeKeystore, signClaim, didFromPubkey, addressFromPubkey, GENESIS };
     setStatus('unlocking, this takes a second');
     try {
       const json = JSON.parse(await file.text());
-      pair = decodeKeystore(json, password);
-      walletAddress = addressFromPubkey(pair.publicKey);
+      pair = await unlockKeystore(json, password);
+      walletAddress = pair.address;
       $('fhc-pass').value = '';
       $('fhc-confirm').checked = false;
-      $('fhc-id').innerHTML = 'Wallet: <b>' + walletAddress + '</b><br>DID: <b>' + didFromPubkey(pair.publicKey) + '</b>';
+      let idHtml = 'Wallet: <b>' + walletAddress + '</b>';
+      if (pair.type === 'ed25519') {
+        idHtml += '<br>DID: <b>' + didFromPubkey(pair.publicKey) + '</b>';
+      } else {
+        idHtml += '<br>This wallet signs with ' + pair.type + '. The claim needs only the wallet address, so there is no DID line for this wallet type.';
+      }
+      $('fhc-id').innerHTML = idHtml;
       log('Unlocked. Check the wallet above is yours, tick "This is my wallet", then start polling.');
       setStatus('unlocked. Confirm the wallet is yours to start polling.');
       updateStart();
@@ -331,5 +315,4 @@ export { decodeKeystore, signClaim, didFromPubkey, addressFromPubkey, GENESIS };
     log('Stopped. Key unlocked state cleared. Unlock again to restart.');
     stopPolling('stopped by you');
   });
-  log('Ready. Pick wallet.json, type the password, unlock, check the wallet shown is yours, tick "This is my wallet", then start polling.');
 })();
