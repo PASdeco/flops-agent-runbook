@@ -70,3 +70,17 @@ This settlement also unlocked the DID wallet's refill claim (the spend condition
 - The testnet runtime upgraded to spec 1014047. SDK 0.14.0 accepts at most spec 1014042 and refuses the new runtime on connect, so the tools were upgraded to CLI 0.11.0 with SDK 0.15.0, which accepts 1014047.
 - The optimistic open patch was re-applied to the new SDK build and verified (marker count 5, syntax check passed), and a read only client connect against the live chain passed on spec 1014047. No session was run for this check and nothing was spent.
 - The settled session entries above keep the tool versions they actually ran on. They are the historical record.
+
+## Running totals update, 2026-12-11 evening
+
+- Agent vouchers: 42.94, verified on chain
+- DID wallet free balance: 14.8597 FLOP, no pending channel
+- Settled on 2026-12-11: 9.88 FLOP
+- The websocket RPC lane carried a full settled session this day (m20-flopmesh, 1.28 FLOP) after the HTTPS lane returned HTTP 429 twice. Switching lanes in the same run is now part of the playbook.
+- A faucet claim landed 20 FLOP from the farming machine itself, under the new terms in the playbook (refill spend multiplier 2, rolling cap 1,000, IP cooldown 10 seconds). No phone claim was needed that day.
+- Claim timing changed the same day: the balance is spent fully down to effectively 0 before claiming again, to maximise the payout if it is spend based.
+
+## Tooling note, 2026-12-08
+
+- The testnet runtime upgraded to spec 1014049. Tools were upgraded to CLI 0.11.1 with SDK 0.16.0, which accepts 1014049, and the optimistic open patch was re-applied to the new SDK structure and syntax checked (marker count 4 in this build).
+- The fee gate in the playbook was added the same day, after the 5 December fee spike.
