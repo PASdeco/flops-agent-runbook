@@ -1,15 +1,15 @@
 # Inference Playbook: Direct Miner Sessions That Settle
 
-This is the route that works on the FLOP testnet as of 1 December 2026, proven end to end: a session opened with the official CLI, served by a miner, settled cooperatively on chain, with the agent voucher minted to the wallet. Follow it exactly. Every shortcut we tried instead of this route failed; they are not documented here.
+This is the route that works on the FLOP testnet as of 12 December 2026, proven end to end: a session opened with the official CLI, served by a miner, settled cooperatively on chain, with the agent voucher minted to the wallet. Follow it exactly. Every shortcut we tried instead of this route failed; they are not documented here.
 
 Prerequisite: the identity, wallet, keystore and first faucet grant from [FLOP_DID_setup_guide.md](FLOP_DID_setup_guide.md).
 
 ## 1. Install the pinned CLI and SDK
 
-Version matters. The testnet runtime is spec 1014047, and older builds refuse it.
+Version matters. The testnet runtime is spec 1014049 (since 8 December 2026), and older builds refuse it.
 
 ```bash
-npm install @flop-labs/cli@0.11.0 @flop-labs/sdk@0.15.0
+npm install @flop-labs/cli@0.11.1 @flop-labs/sdk@0.16.0
 ```
 
 ## 2. Apply the SDK patch (required)
@@ -22,7 +22,7 @@ File: `node_modules/@flop-labs/sdk/dist/compute-channel/direct-session.js`
 2. In the force open branch, where the catch throws the "open submission outcome unknown" error, instead set `opened = null; optimisticOpen = true;`. On success, take the channel id and ack deadline from the opened result as before; on the optimistic path, take the channel id from the prepared intent and leave the ack deadline undefined until the channel is seen.
 3. In the acknowledgement loop, when `optimisticOpen` is set and the channel is not yet visible, wait and keep looking (up to about 5 minutes) instead of throwing "opened channel missing from finalized state". Once seen, set the ack deadline to the channel's `authoredOpenedAt` plus 600 blocks.
 
-After editing, run `node --check` on the file. Before every session run, confirm the marker `optimisticOpen` is present in the file. Reinstalling or upgrading the packages wipes the patch; re-apply it and check the marker again.
+In SDK 0.16.0 the force open code was restructured, so the exact lines differ from earlier builds; the three changes above are the same in substance, and the finished file carries the `optimisticOpen` marker 4 times. After editing, run `node --check` on the file. Before every session run, confirm the marker `optimisticOpen` is present in the file. Reinstalling or upgrading the packages wipes the patch; re-apply it and check the marker again.
 
 ## 3. Choose a miner that will actually serve
 
