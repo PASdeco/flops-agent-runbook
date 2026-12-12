@@ -95,7 +95,7 @@ Escrow is not lost when a miner does not cooperate; only fees are spent.
 
 ## 7. Refill claims
 
-A settled miner payment is what unlocks the next faucet grant (`rolloverRequiresSpend`). Current published terms (official guide at https://flop.network/llms.txt, read 2026-12-01): a first claim pays 1 FLOP; a later claim pays 10 FLOP once the previous grant has paid a miner.
+A settled miner payment is what unlocks the next faucet grant (`rolloverRequiresSpend`). Terms changed. Read live from the faucet's own `/limits` on 11 December 2026: refill base 10 FLOP, a refill spend multiplier of 2, a rolling 24 hour cap of 1,000 FLOP per wallet (it was 10 on 3 December), a minimum refill spend of 0.425 FLOP, and a per-client IP cooldown of 10 seconds (it was a full day). A claim that day landed 20 FLOP after about 10.23 FLOP had settled since the previous grant. Proven on 12 December 2026: after about 19.38 FLOP had settled since that 20 FLOP grant, the next refill landed 38 FLOP. The payout is double the amount spent, not a fixed 10 times 2, and it compounds when each grant is spent fully down before claiming again. Fees do not count towards the spend. There is no 24 hour wallet cooldown on this refill lane; the gate is spending the last grant, under the rolling cap. If the faucet answers claim capacity full, that is a queue, not a refusal: keep retrying.
 
 Claim with the signed agent claim from the DID guide, using the current time in milliseconds as the nonce, strictly increasing. Discipline:
 
@@ -109,5 +109,5 @@ Once the first session has settled and been verified:
 
 - Run one session per cycle (we run every 30 minutes), one miner at a time, rotating per section 3.
 - Run every session at the miner's full asking escrow. There are no spend caps.
-- Claim the refill whenever the free balance is under 15 FLOP, and whenever it cannot cover the largest available ask. Claims are unreliable (queue full, IP cooldown), so top up early rather than waiting for the balance to drain.
+- Spend the balance fully down before claiming again. Claiming early after spending only part of the grant wastes the multiplier, so claim only when the free balance is effectively spent: below 0.5 FLOP, or no live miner ask fits what remains. The one exception is rescuing a stuck escrow that cannot pay its own rescue fee.
 - Report every verified landing with the voucher total and the wallet balance.
