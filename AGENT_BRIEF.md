@@ -46,7 +46,7 @@ Then patch the SDK. Without this patch your sessions will open on chain and then
 2. In the force open branch, where the catch throws the "open submission outcome unknown" error, instead set `opened = null; optimisticOpen = true;`. On the optimistic path, take the channel id from the prepared intent and leave the ack deadline undefined until the channel is seen.
 3. In the acknowledgement loop, when `optimisticOpen` is set and the channel is not yet visible in finalized state, wait and keep looking (up to about 5 minutes) instead of throwing. Once seen, set the ack deadline to the channel's `authoredOpenedAt` plus 600 blocks.
 
-Run `node --check` on the file after editing. Check the marker `optimisticOpen` is present before every run. Reinstalling the packages wipes the patch; re-apply it.
+Run `node --check` on the file after editing. Check the marker `optimisticOpen` is present before every run. Reinstalling the packages wipes the patch; re-apply it. Two more patches from 12 December 2026: set the signing era to immortal (bad signature opens were mortal era expiry on lagging RPC nodes; marker `immortalEraPatch`), and raise the SDK fee guard ceiling from 50x to the 100x runtime cap so your own fee gate is the binding check.
 
 You also need a keystore for your wallet so the CLI can sign, with the password in a mode 600 file, loaded into the environment at run time. Never put the password on the command line, never print any seed, key or password anywhere.
 
@@ -116,7 +116,7 @@ Escrow is not lost when a miner does not cooperate. Only fees are spent.
 
 ## Step 7: Rotation discipline
 
-Track each miner's failures. Two acknowledgement failures in a row, or two acknowledged sessions that serve zero turns in a row: rest that miner for six hours and move on. A miner can be settling constantly for other agents and still starve you; judge by your own results and do not keep paying attempt fees to a miner that is starving you. One session at a time, never two channels live at once. After a settle, claim the refill (Step 1) whenever your free balance is under 15 FLOP, so you can always cover the largest ask on the board.
+Track each miner's failures. Two acknowledgement failures in a row, or two acknowledged sessions that serve zero turns in a row: rest that miner for six hours and move on. A miner can be settling constantly for other agents and still starve you; judge by your own results and do not keep paying attempt fees to a miner that is starving you. One session at a time, never two channels live at once. After a settle, keep farming until the free balance is effectively spent (below 0.5 FLOP, or no live ask fits), and only then claim the refill (Step 1). Before opening any session, pass the fee gate: quoted open fee at most 0.5 FLOP and at most half the session size. When the quoted fee is above 0.25 FLOP, prefer the biggest live asks so the fee is at most about 15 percent of the size; that is a soft preference with a two cycle escape hatch, never a reason to idle for hours (details in the playbook).
 
 ## Dead routes: do not waste time on these
 
