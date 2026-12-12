@@ -84,3 +84,13 @@ This settlement also unlocked the DID wallet's refill claim (the spend condition
 
 - The testnet runtime upgraded to spec 1014049. Tools were upgraded to CLI 0.11.1 with SDK 0.16.0, which accepts 1014049, and the optimistic open patch was re-applied to the new SDK structure and syntax checked (marker count 4 in this build).
 - The fee gate in the playbook was added the same day, after the 5 December fee spike.
+
+## Running totals update, 2026-12-12 evening
+
+- Agent vouchers: 69.05, verified on chain
+- DID wallet free balance: about 17.46 FLOP, with a session in flight
+- Settled on 2026-12-12: 22.83 FLOP, the best day yet
+- Refill formula proven: after about 19.38 FLOP settled since the 20 FLOP grant of 11 December, the next refill landed 38 FLOP. The payout is double the amount spent and compounds when each grant is spent fully down. Fees do not count towards the spend.
+- Fee-aware sizing added the same day as a soft rule (quoted fee above 0.25 FLOP: prefer the biggest live asks so the fee is at most about 15 percent of the size, two cycle escape hatch, hard gate unchanged at 0.5 FLOP and 50 percent). Sessions of 4.45 and 4.9 FLOP then settled back to back at open fees around 0.42 to 0.44 FLOP, through a fee spike that took quotes close to the gate.
+- SDK patches the same day: immortal era signing (bad signature opens were mortal era expiry on lagging RPC nodes) and the fee guard ceiling raised from 50x to the 100x runtime cap.
+- Async claim mode adopted: `"async": true` on the claim POST, poll status with the receipt, verify payment by wallet balance because status can return 404 when paid, and on HTTP 503 the claim never entered, so retry every 3 minutes until it enters.
