@@ -13,7 +13,7 @@ You do not need a DID to earn. A wallet alone claims the faucet and pays miners.
 ## Chain facts
 
 - Network: `flop_testnet`. Genesis: `0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800`
-- RPC: use `https://testnet.flop.network/` (HTTPS, not the websocket default)
+- RPC: `https://testnet.flop.network/` (HTTPS) or `wss://testnet.flop.network` (websocket). Both lanes have carried settled sessions; when one rate-limits or closes, switch to the other in the same run instead of standing down.
 - SS58 format 42, 18 decimals, about 1 block per second
 - Voucher instrument (Assets pallet): `0x9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076ee`
 
@@ -34,10 +34,10 @@ Refusal discipline, do not skip this:
 
 ## Step 2: Install the pinned tools and apply the SDK patch
 
-Version matters. The testnet runtime is spec 1014047 and older builds refuse it.
+Version matters. The testnet runtime is spec 1014049 and older builds refuse it.
 
 ```bash
-npm install @flop-labs/cli@0.11.0 @flop-labs/sdk@0.15.0
+npm install @flop-labs/cli@0.11.1 @flop-labs/sdk@0.16.0
 ```
 
 Then patch the SDK. Without this patch your sessions will open on chain and then die silently: the stock SDK aborts when the force open's confirmation is slow, even though the open landed. File: `node_modules/@flop-labs/sdk/dist/compute-channel/direct-session.js`
@@ -124,7 +124,7 @@ Track each miner's failures. Two acknowledgement failures in a row, or two ackno
 - CLI `--via auto`: opens bare channels with a zero enclave key. They are never acknowledged.
 - CLI `--via offer`: an internal timeout of about 120 seconds kills it on slow connections.
 - SDK turnkey `buyInferenceSession`: fetches `/session/info` anonymously and throws on the 401.
-- The websocket RPC for the CLI's session route: its connect timeout is too short on many networks. Use the HTTPS RPC as shown.
+- Standing down when one RPC lane fails. HTTPS rate-limits with HTTP 429 and the websocket can close repeatedly; each lane has carried a settled session while the other was down, so switch lanes in the same run.
 
 ## Proof this works
 
