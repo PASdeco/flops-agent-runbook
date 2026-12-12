@@ -35,6 +35,6 @@ Why it must run in the chat tab: the faucet only accepts claim requests that com
 
 ## Faucet terms worth knowing
 
-- A wallet's first claim pays 1 FLOP. Refills pay 10 FLOP, and a refill needs the previous grant to have paid a miner for a settled session first.
-- After a grant lands, that connection's address is locked out for a while (the faucet's IP cooldown). Claim from your own connection, not a shared server.
-- If the panel reports the queue is full, that is not a failure. Leave it polling; the queue drains in windows and the poller is built to catch them.
+- A wallet's first claim pays 1 FLOP. A refill pays double the amount the previous grant settled on inference (proven 2026-12-12: 38 FLOP landed after about 19.38 FLOP settled), under a rolling 24 hour cap of 1,000 FLOP. Spend the balance fully down before claiming again so the payout compounds.
+- Grants are limited per IP address (3 per rolling 24 hours). Claim from your own connection, not a shared server, so strangers' grants do not spend your budget.
+- If the panel reports the queue is full, that is not a failure: the claim never entered. Leave it polling; the queue drains in windows and the poller is built to catch them. Verify any grant by the wallet balance, not by a status message.
