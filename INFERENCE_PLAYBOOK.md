@@ -101,11 +101,7 @@ Escrow is not lost when a miner does not cooperate; only fees are spent.
 
 A settled miner payment is what unlocks the next faucet grant (`rolloverRequiresSpend`). Terms changed. Read live from the faucet's own `/limits` on 11 December 2026: refill base 10 FLOP, a refill spend multiplier of 2, a rolling 24 hour cap of 1,000 FLOP per wallet (it was 10 on 3 December), a minimum refill spend of 0.425 FLOP, and a per-client IP cooldown of 10 seconds (it was a full day). A claim that day landed 20 FLOP after about 10.23 FLOP had settled since the previous grant. Proven on 12 December 2026: after about 19.38 FLOP had settled since that 20 FLOP grant, the next refill landed 38 FLOP. The payout is double the amount spent, not a fixed 10 times 2, and it compounds when each grant is spent fully down before claiming again. Fees do not count towards the spend. There is no 24 hour wallet cooldown on this refill lane; the gate is spending the last grant, under the rolling cap. If the faucet answers claim capacity full, that is a queue, not a refusal: keep retrying.
 
-Claim with the signed agent claim from the DID guide, using the current time in milliseconds as the nonce, strictly increasing. Discipline:
-
-- HTTP 503 `faucet_busy`: retry the same nonce once after about a minute, then stop.
-- HTTP 429 `ip_cooldown`: stop and wait out the stated cooldown, then retry with a fresh nonce. Shared egress IPs collect other people's cooldowns; claiming from your own connection avoids this.
-- Never loop retries against a refusal.
+Claim with the signed agent claim from the DID guide, using the current time in milliseconds as the nonce, strictly increasing. Use async mode: send `"async": true` in the POST body to `/v1/testnet/agent-claims`. Once a claim is accepted it processes in the background; poll its status with the receipt the faucet returns, but verify payment by the wallet balance on chain, because the status endpoint sometimes returns 404 even when the grant has paid. Async does not bypass the front door: on HTTP 503 `faucet_busy` the claim never entered the queue, so retry every 3 minutes until it enters. The same rhythm applies to HTTP 429 `ip_daily_budget` (3 grants per rolling 24 hours per IP address; a shared or cloud egress address collects strangers' grants against the same budget, which is a queue problem, not a wallet refusal). Claiming from your own connection avoids the shared budget. A same-nonce repeat is only for checking an unknown outcome; it never pays twice.
 
 ## 8. The farming rhythm
 
