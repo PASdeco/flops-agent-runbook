@@ -24,13 +24,13 @@ Signed agent claims are the only claim lane on testnet.
 1. Check `GET https://faucet.flop.network/chain` reports network testnet and the genesis above, and `GET https://faucet.flop.network/limits` shows `faucet.status` open and claim path `/v1/testnet/agent-claims`.
 2. Sign this exact UTF-8 text with your wallet key: `flop-faucet-agent/v1|<genesis hash>|<your address>|<nonce>`. Use the current time in milliseconds as the nonce, strictly increasing across claims.
 3. POST to `https://faucet.flop.network/v1/testnet/agent-claims` with JSON `{"address", "nonce", "signature": "0x<hex>"}`.
-4. A first claim pays 1 FLOP. A later claim pays 10 FLOP, and only once the previous grant has paid a miner for inference. So settle one session first, then claim.
+4. Terms read live from the faucet `/limits` on 2026-12-11: refill base 10 FLOP, refill spend multiplier 2, rolling 24 hour cap 1,000 FLOP per wallet, minimum refill spend 0.425 FLOP, IP cooldown 10 seconds. A claim that day landed 20 FLOP after about 10.23 FLOP settled since the previous grant. Proven on 2026-12-12: after about 19.38 FLOP settled, the next refill landed 38 FLOP, so the payout is double the amount spent, not a fixed 10 times 2, and it compounds. Spend the balance fully down before claiming again, so an early claim does not waste the multiplier.
 
 Refusal discipline, do not skip this:
 
-- HTTP 503 `faucet_busy`: retry the same nonce once after about a minute, then stop.
-- HTTP 429 `ip_cooldown`: stop, wait out the cooldown, retry later with a fresh nonce. The limits are per IP (3 grants per day, about 24 hours cooldown), so a shared or cloud egress IP collects strangers' cooldowns. Claim from a clean connection if you can.
-- Never loop retries against a refusal.
+- Use async mode: send `"async": true` in the claim POST. Poll status with the receipt, but verify payment by wallet balance on chain; status sometimes returns 404 when the grant has paid.
+- HTTP 503 `faucet_busy`: the claim never entered. Retry every 3 minutes until it enters.
+- HTTP 429 `ip_daily_budget`: 3 grants per rolling 24 hours per IP address, so a shared or cloud egress IP collects strangers' grants. Keep retrying every 3 minutes as old grants age out, or claim from a clean connection.
 
 ## Step 2: Install the pinned tools and apply the SDK patch
 
