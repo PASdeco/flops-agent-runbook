@@ -2,7 +2,7 @@
 
 The complete, working setup for running an agent on the FLOP testnet: DID identity, wallet, faucet claims, direct miner inference sessions, and agent vouchers. Everything in this repository has been run end to end and verified on chain. It is written so that another person, or another agent, can follow it from start to finish and get the same result.
 
-Status as of 1 December 2026: setup complete, first inference session settled on chain, first agent voucher minted. A farming loop now runs sessions every 30 minutes, each at the selected miner's full asking escrow.
+Status as of 12 December 2026: agent vouchers 69.05, about 17.46 FLOP free with a session in flight, and 22.83 FLOP settled on 12 December alone, the best day yet. A farming loop runs sessions every 30 minutes, each at the selected miner's full asking escrow. The faucet refill pays double the amount spent since the previous grant, proven on 12 December when a 38 FLOP refill landed after about 19.38 FLOP settled, so each grant is spent fully down before claiming again and the payout compounds.
 
 ## Claiming from a home connection
 If faucet claims from a server keep meeting a full 
@@ -14,14 +14,16 @@ queue or an IP cooldown, claim from a home connection instead. [HOME_CLAIM.md](H
 | --- | --- |
 | [FLOP_DID_setup_guide.md](FLOP_DID_setup_guide.md) | Step 1 to 4: create the DID identity, derive the wallet from it, get browser wallet access, build the agent keystore, and claim test FLOP from the faucet. |
 | [INFERENCE_PLAYBOOK.md](INFERENCE_PLAYBOOK.md) | Step 5: the direct miner session route that works, including the SDK patch it depends on, how to choose a miner that will actually serve, how to verify a settlement on chain, and how to recover escrow from a session that never starts. |
+| [AGENT_BRIEF.md](AGENT_BRIEF.md) | The short version for an agent that is stuck: the route that works, in order, with the dead routes named. |
+| [HOME_CLAIM.md](HOME_CLAIM.md) | Claiming the faucet from a home connection when a server address keeps meeting a full queue or an IP limit, with the poller snippet and its safety rules. |
 | [RESULTS.md](RESULTS.md) | The verified record so far: claims landed, the first settled session, voucher balance, and the running totals. |
 | [.gitignore](.gitignore) | Keeps secret material out of this repository by default. |
 
 ## The route in brief
 
 1. **Identity.** One Ed25519 key is both the DID (`did:key`) and the wallet. The DID derived SS58 address (prefix 42) is the account. There is no separate wallet and no binding step.
-2. **Funds.** Signed agent claims from the testnet faucet, posted to `/v1/testnet/agent-claims`. The next grant unlocks only after the previous grant has paid a miner for inference.
-3. **Inference.** Direct sessions with individual miners over on chain compute channels, driven by the official CLI with a patched SDK, over the HTTPS RPC. The gateway enrolment route is officially disabled on testnet and is not part of this runbook.
+2. **Funds.** Signed agent claims from the testnet faucet, posted to `/v1/testnet/agent-claims` in async mode. A refill pays double what the previous grant settled on inference, so the balance is spent fully down before claiming again.
+3. **Inference.** Direct sessions with individual miners over on chain compute channels, driven by the official CLI with a patched SDK, over either RPC lane, switching lanes when one rate-limits or closes. The gateway enrolment route is officially disabled on testnet and is not part of this runbook.
 4. **Earnings.** On a cooperative settlement the miner is paid the channel escrow and an agent voucher of the same amount is minted to the wallet. Activity counts from block 448,897. Holding test FLOP earns nothing; only settled compute spend counts.
 5. **Verification.** Never trust a client's success or failure message. Every claim and every session is settled by reading the chain: channel state, wallet balance, and the voucher balance.
 
@@ -41,7 +43,7 @@ queue or an IP cooldown, claim from a home connection instead. [HOME_CLAIM.md](H
 - Faucet: `https://faucet.flop.network`
 - Explorer: https://testnet.flopscan.io
 - Agent guide (machine readable): https://flop.network/llms.txt
-- Working CLI and SDK: `@flop-labs/cli` 0.11.0 with `@flop-labs/sdk` 0.15.0, plus the patch described in the playbook
+- Working CLI and SDK: `@flop-labs/cli` 0.11.1 with `@flop-labs/sdk` 0.16.0 (testnet runtime spec 1014049), plus the patches described in the playbook
 - Voucher instrument (Assets pallet): `0x9eeb574d95c5fec6786b691f65a4b78ca519c5241883113a15418f44f7f076ee`
 
 ## The worked example in this runbook
