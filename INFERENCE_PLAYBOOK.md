@@ -24,6 +24,8 @@ File: `node_modules/@flop-labs/sdk/dist/compute-channel/direct-session.js`
 
 In SDK 0.16.0 the force open code was restructured, so the exact lines differ from earlier builds; the three changes above are the same in substance, and the finished file carries the `optimisticOpen` marker 4 times. After editing, run `node --check` on the file. Before every session run, confirm the marker `optimisticOpen` is present in the file. Reinstalling or upgrading the packages wipes the patch; re-apply it and check the marker again.
 
+A second patch, proven overnight into 12 December 2026: opens that failed with a bad signature error were mortal era expiry. The SDK signs with a short lived era (about 64 blocks), and a lagging RPC node that is behind the chain head rejects the transaction as badly signed. Setting the era to immortal in the SDK signing options fixed it, and opens landed first try afterwards. The finished file carries an `immortalEraPatch` marker; check both markers before every run, and re-apply both patches after any reinstall.
+
 ## 3. Choose a miner that will actually serve
 
 A registered miner is not necessarily an awake miner. Selection is a cross-check of two public sources:
