@@ -69,6 +69,8 @@ timeout 3300 ./node_modules/.bin/flop \
   --json
 ```
 
+Fee gate, added 8 December 2026 after a fee spike made open quotes run from 1.68 to 5.55 FLOP: before opening, quote the open fee read only for the exact session (build the `computeChannel.forceOpen` call for the selected miner, escrow and duration, and read `payment_queryInfo` partialFee). Open only if the quoted fee is at most 0.5 FLOP and at most half the session size. At normal fee levels quotes run about 0.01 to 0.17 FLOP and the gate passes everything; it only stands you down while a spike would burn the refill on fees instead of vouchers. It checks the fee only and never changes the session size.
+
 Session economics: `--max-flop` is the channel escrow, and on cooperative settlement the miner is paid the whole escrow. The voucher earned equals the escrow. We run each session at the miner's asking escrow (0.8 on mesh-17 and ada-02, 3 on m20, 3.5 on no202, and higher where a miner asks it). There are no spend caps: settled spend is the score, so size follows the ask, bounded only by the wallet balance.
 
 Ask genuine questions. The work must be real inference, not filler, and sessions are spread across independent miners.
