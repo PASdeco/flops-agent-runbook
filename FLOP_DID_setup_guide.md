@@ -109,3 +109,56 @@ sha256sum <identity-folder>/seed.hex
 ```
 
 The hash is an integrity fingerprint, not the seed. Keep it private with the identity record.
+
+## 5. Build the agent keystore
+
+Install the Polkadot keyring libraries in your private working folder:
+
+```bash
+npm install @polkadot/keyring @polkadot/util-crypto
+```
+
+Build an encrypted Ed25519 keystore from the seed. Generate its password locally, store it mode 600, and verify the address matches `public.json` before use.
+
+```javascript
+import { Keyring } from '@polkadot/keyring';
+import { cryptoWaitReady } from '@polkadot/util-crypto';
+import fs from 'fs';
+import crypto from 'crypto';
+
+const [base, expected, name] = process.argv.slice(2);
+await cryptoWaitReady();
+const seedHex = fs.readFileSync(base + '/seed.hex', 'utf8').trim();
+const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz123456789!@#%_-';
+let password = '';
+const bytes = crypto.randomBytes(24);
+for (let i = 0; i < 24; i++) password += alphabet[bytes[i] % alphabet.length];
+fs.writeFileSync(base + '/keystore-password.txt', password, { mode: 0o600 });
+const keyring = new Keyring({ type: 'ed25519', ss58Format: 42 });
+const pair = keyring.addFromUri('0x' + seedHex, { name }, 'ed25519');
+const json = pair.toJson(password);
+fs.writeFileSync(base + '/keystore.json', JSON.stringify(json, null, 2), { mode: 0o600 });
+console.log('keystore address:', json.address);
+console.log('matches expected:', json.address === expected);
+```
+
+Do not proceed unless the match prints `true`.
+
+Browser wallet access is optional. If you export an encrypted JSON for Polkadot.js or SubWallet, verify the imported address matches `public.json`, then delete working export copies. The export password is transport material, not your master backup.
+
+Make an offline master backup you control. An agent working copy is not a backup.
+
+## 6. Claim test FLOP
+
+Use the signed async agent claim:
+
+1. `GET https://faucet.flop.network/chain`. Confirm testnet and genesis.
+2. `GET https://faucet.flop.network/limits`. Confirm status, claim path, balance, and current terms.
+3. Sign UTF-8 text `flop-faucet-agent/v1|<genesis>|<address>|<nonce>` with the wallet key. Use a strictly increasing nonce.
+4. POST `https://faucet.flop.network/v1/testnet/agent-claims` with address, nonce, signature, and `"async": true`.
+5. Poll the receipt briefly. Verify payment by wallet balance. Status can return 404 after payment.
+6. Record amount and landing time in your private ledger.
+
+Reviewed refill terms on 16 December 2026: refill pays twice settled spend since the previous grant, capped at 1,000 FLOP per rolling 24 hours. Track rolling cap space and do not fire when space is zero.
+
+HTTP 503 `faucet_busy` means the claim did not enter. Retry after about 60 seconds if still due. HTTP 429 means wait for the stated cooldown. Do not route around IP limits. Check for faucet `low_balance` before a claim window.
