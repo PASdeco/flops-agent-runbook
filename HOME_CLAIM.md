@@ -1,40 +1,53 @@
-# Claiming the testnet faucet from a home connection
+# Claiming the FLOP Faucet From Your Own Connection
 
-Proven live on 2026-12-08: a 10 FLOP refill landed on the first polling attempt from a home connection, after days of failed claims from a shared server address (full grant queue and IP cooldowns). The claim itself is the standard signed agent claim from the official Flop guide. The difference is where it runs from: a home or residential connection is not sharing its address with strangers, so it does not inherit their cooldowns, and it can keep polling through the short windows when the grant queue drains.
+Reviewed 16 December 2026.
+
+A shared server address can inherit other people's faucet queue pressure and IP cooldowns. Claiming from your own home connection avoids that shared budget. It does not change wallet rules, rolling cap, spend rules, or faucet funding.
+
+## Before you start
+
+Check these first:
+
+- Faucet status is open, not `low_balance`.
+- Your free balance is low enough that a refill is useful. Under 20 FLOP is a practical threshold.
+- Rolling 24-hour cap space is above zero. Refills are capped at 1,000 FLOP per wallet per rolling 24 hours.
+- Settled spend since the previous grant is enough for the refill you expect. Refill pays twice settled spend, capped by remaining space.
+- You know the exact wallet address you mean to claim for.
+
+If cap space is zero, wait. Polling will not make space open early.
 
 ## The tool
 
-`home-claim-snippet.js` in this repo is a small poller you paste into the console of the chat.flop.network tab. The readable source is `home-claim-snippet.src.mjs`; read it before you run it.
+`home-claim-snippet.js` is a browser console poller for the chat.flop.network tab. `home-claim-snippet.src.mjs` is its readable source. Read the source before running the built file.
 
-What it does:
+It unlocks a Polkadot keystore file you pick, with a password you type in your own tab. It shows the wallet address, and DID for Ed25519 wallets, and waits for you to confirm the wallet is yours. It then signs the official faucet claim message and polls the faucet until a grant lands or a stop condition appears.
 
-- Unlocks the Polkadot keystore file (wallet.json) you pick, with the password you type, inside your own tab.
-- Shows you the wallet address it derived from your file (and the DID as well, for ed25519 wallets), and waits for you to confirm that the wallet shown is yours before it can poll.
-- Signs the official faucet claim message and posts it to faucet.flop.network every 8 to 14 seconds with a fresh nonce, until a grant lands.
-- Stops on its own when a grant lands, when your address goes into IP cooldown, or when the faucet says the daily cap or the spend rule blocks the claim.
+It never sends your keystore, password, seed, or private key anywhere. Network calls go to faucet.flop.network only. It signs only the official faucet claim message.
 
-What it never does:
-
-- It never sends your keystore, password, seed or private key anywhere. The only network calls are to faucet.flop.network: a status read and the signed claim itself.
-- It never signs anything except the official faucet claim message.
-- It works with the standard keystore types Polkadot.js and SubWallet create: ed25519, sr25519 and ecdsa. Whichever type your file declares is the type it unlocks and signs with. It also opens a SubWallet master backup export (the batch file holding all your accounts under one master password); if the backup holds more than one account, it asks you to pick the one to claim for.
-
-Why it must run in the chat tab: the faucet only accepts claim requests that come from the chat.flop.network origin. A local file or any other page cannot claim. That is the faucet's own rule, checked live on 2026-12-07.
+Supported keystores include Ed25519, sr25519, and ecdsa files created by Polkadot.js and SubWallet, including batch backup exports. If a batch holds several accounts, pick the exact account and confirm its address before polling.
 
 ## Steps
 
-1. Open chat.flop.network in Chrome and sign in as usual.
-2. Press F12, then click the Console tab.
-3. Click in the console input line, type these two words exactly, and press Enter: allow pasting
+1. Open chat.flop.network in Chrome and sign in.
+2. Press F12 and open Console.
+3. Type `allow pasting` in the console and press Enter if Chrome asks.
 4. Open `home-claim-snippet.js`, copy all of it, paste it into the console, and press Enter.
-5. A line in the console confirms the tool loaded, and a white panel appears at the top right of the page.
-6. In the panel, pick your wallet.json file, type its password, and click Unlock + verify.
-7. Check the wallet address shown is yours (ed25519 wallets also show a DID). If it is not, stop. If it is, tick "This is my wallet".
-8. Click Start polling and leave the tab open until it says GRANT LANDED.
-9. Verify the grant in your wallet or on the explorer before you rely on it.
+5. Pick your keystore file, type its password, and click Unlock + verify.
+6. Check the wallet address shown is yours. If it is not, stop.
+7. Tick "This is my wallet".
+8. Start polling and leave the tab open.
+9. Verify any grant by wallet balance or explorer before relying on it.
 
-## Faucet terms worth knowing
+## Stop conditions
 
-- A wallet's first claim pays 1 FLOP. A refill pays double the amount the previous grant settled on inference (proven 2026-12-12: 38 FLOP landed after about 19.38 FLOP settled), under a rolling 24 hour cap of 1,000 FLOP. Spend the balance fully down before claiming again so the payout compounds.
-- Grants are limited per IP address (3 per rolling 24 hours). Claim from your own connection, not a shared server, so strangers' grants do not spend your budget.
-- If the panel reports the queue is full, that is not a failure: the claim never entered. Leave it polling; the queue drains in windows and the poller is built to catch them. Verify any grant by the wallet balance, not by a status message.
+Stop and read the message when the tool reports:
+
+- IP cooldown, HTTP 429
+- Daily or rolling cap reached
+- Spend rule not met
+- Faucet low balance
+- Unexpected response
+
+HTTP 503 `faucet_busy` means the claim did not enter the queue. That is not a wallet refusal. Do not speed up polling to beat the queue. Do not route around IP limits.
+
+Record refill amount and landing time in your private ledger. That landing time controls when rolling cap space opens again.
