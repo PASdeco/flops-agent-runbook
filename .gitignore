@@ -1,7 +1,21 @@
-# Secret material must never be committed. Keep all of it outside this repository.
+# Secret material must never be committed.
+# Keep identity folders, ledgers, and backups outside this repository.
 .secrets/
+identity/
+identities/
+private/
+*.env
+.env*
 *seed*
 *keystore*
 *password*
+*private*
 *.pem
-identity/
+*.key
+*.age
+wallet*.json
+*-wallet.json
+*-ledger.md
+ledger*.md
+public.json
+node_modules/
