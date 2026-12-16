@@ -1,10 +1,7 @@
-// Flop home claim poller (shareable version) - readable source.
-// Paste the BUILT file (home-claim-snippet-shareable.js) into the console of
+// Flop home claim poller, readable source.
+// Paste the built file home-claim-snippet.js into the console of
 // the chat.flop.network tab. Do not paste this source.
-// Build: ./node_modules/.bin/esbuild home-claim-snippet-shareable.src.mjs --bundle --minify --format=iife --outfile=home-claim-snippet-shareable.js
-// Run from ~/workspace/flops-labs/aturu (esbuild, @polkadot/keyring and
-// @polkadot/util-crypto live in its node_modules).
-// Test: node home-claim-snippet-shareable.test.mjs (never prints secrets).
+// Read this source before running the built file.
 //
 // This version works with ANY standard Polkadot keystore: ed25519, sr25519
 // and ecdsa, the types Polkadot.js and SubWallet create. It also opens the
