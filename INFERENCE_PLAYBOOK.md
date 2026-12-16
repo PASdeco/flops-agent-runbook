@@ -106,3 +106,59 @@ The CLI can print failure for a session that settled and minted vouchers. Decide
 6. Wallet free balance before and after reconciles with escrow, refill, recovery, and fees.
 
 Write the result in your private ledger the same day. Include date, miner, model, channel ID, escrow, session G_n, total G_n, voucher change, fees, and balances before and after.
+
+## 7. Recover escrow from a session that never serves
+
+Escrow is not lost when a miner does not cooperate. Fees are spent.
+
+- Pending acknowledgement past deadline: call `computeChannel.expireForceOpen`.
+- Open zero-turn channel past its life: call `computeChannel.timeout`.
+- Recheck the channel immediately before recovery.
+- Make one recovery attempt per channel, then verify on chain before trying anything else.
+- Recover only your own channel with your own wallet.
+- Never ask another identity to pay recovery fees. Cross-payment links identities.
+- If free balance cannot pay the recovery fee, wait for a refill to land, then recover.
+
+Duplicate recovery attempts burn fees. A client message calling recovery unconfirmed is not an outcome.
+
+## 8. Refill claims and rolling cap
+
+Read faucet terms live from `/limits`. Reviewed terms on 16 December 2026 included:
+
+- Refill pays twice settled spend since the previous grant.
+- Rolling cap is 1,000 FLOP per wallet per 24 hours.
+- Minimum refill spend applies.
+- Per-IP grant limits and cooldowns apply.
+- Faucet can enter `low_balance` below its minimum funded level.
+
+Use async signed claims. Poll the receipt briefly and verify payment by balance. Status can return 404 after a grant lands.
+
+Track each refill amount and landing time in your private ledger. Before firing:
+
+```text
+claimed in last 24 hours = sum of refills still inside the window
+cap space = 1,000 - claimed in last 24 hours
+```
+
+If cap space is zero, do not fire. Wait until the oldest refill leaves the window. If free balance is low and cap space is above zero, retry a busy faucet about every 60 seconds. On HTTP 429, wait for the stated cooldown. Do not route around IP limits.
+
+Spend settled work before claiming when you want the refill multiplier to compound, but do not spend the wallet so empty that a stuck escrow cannot pay its own recovery fee.
+
+## 9. Farming rhythm
+
+- Keep sessions back to back only while fee quote, miner proof, and balance all pass.
+- Resolve one channel before opening the next for the same identity.
+- Record before, change, and now for free balance, vouchers, session G_n, and total G_n.
+- Check faucet status before claim windows.
+- Recheck official links and the agent guide when rules, runtime, or tools change.
+- Treat rank by displayed vouchers as provisional. The voucher asset mixes agents and miners, and recalculation can move every rank.
+
+## Dead routes
+
+- Gateway enrolment and self-serve API keys
+- `--via auto`
+- `--via offer`
+- SDK turnkey `buyInferenceSession`
+- Fresh wallet from `flop agent credential` for a DID identity
+- HTTPS RPC for session or recovery signing
+- Miner ranking by free slots
