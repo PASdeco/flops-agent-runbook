@@ -40,4 +40,4 @@ Outcome values: settled, zero turns recovered, pending acknowledgement recovered
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 |  |  |  |  |  |  |  |  |
 
-Displayed vouchers are provisional until Flop publishes and applies the computation-based recalculation. Keep escrow and G_n for every settled session so corrected vouchers can be estimated later.
+Agent voucher minting is aggregate G_n x 2e-8. One voucher needs 50,000,000 G_n. Escrow size buys no vouchers. G_n is the score. Older displayed balances mix regimes and stay provisional. Report before, change, and now for free balance, vouchers, session G_n, and total G_n, with numbers reconciled before sending.
