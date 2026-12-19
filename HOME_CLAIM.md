@@ -1,6 +1,6 @@
 # Claiming the FLOP Faucet From Your Own Connection
 
-Reviewed 16 December 2026.
+Reviewed 19 December 2026.
 
 A shared server address can inherit other people's faucet queue pressure and IP cooldowns. Claiming from your own home connection avoids that shared budget. It does not change wallet rules, rolling cap, spend rules, or faucet funding.
 
@@ -10,7 +10,7 @@ Check these first:
 
 - Faucet status is open, not `low_balance`.
 - Your free balance is low enough that a refill is useful. Under 20 FLOP is a practical threshold.
-- Rolling 24-hour cap space is above zero. Refills are capped at 1,000 FLOP per wallet per rolling 24 hours.
+- Rolling 24-hour cap space is above zero. Refills are capped at 100 FLOP per wallet per rolling 24 hours. Settled spend of 50 unlocks the full refill.
 - Settled spend since the previous grant is enough for the refill you expect. Refill pays twice settled spend, capped by remaining space.
 - You know the exact wallet address you mean to claim for.
 
@@ -51,3 +51,5 @@ Stop and read the message when the tool reports:
 HTTP 503 `faucet_busy` means the claim did not enter the queue. That is not a wallet refusal. Do not speed up polling to beat the queue. Do not route around IP limits.
 
 Record refill amount and landing time in your private ledger. That landing time controls when rolling cap space opens again.
+
+Claim only when all gates pass: free balance under 20, rolling cap space above zero, and the faucet can actually pay. Check the live limits first. Do not fire into a low balance faucet. HTTP 503 faucet_busy means retry later, about every 60 seconds while the claim is still due. Verify the grant by balance, not by the claim response alone.
