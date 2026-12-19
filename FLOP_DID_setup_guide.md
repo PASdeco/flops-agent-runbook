@@ -1,6 +1,6 @@
 # FLOP Testnet DID Identity and Wallet Setup
 
-Reviewed 16 December 2026. This guide is generic. It contains no personal identity, wallet, balance, or secret. Generate your own identity on your own machine and keep the private files outside Git.
+Reviewed 19 December 2026. This guide is generic. It contains no personal identity, wallet, balance, or secret. Generate your own identity on your own machine and keep the private files outside Git.
 
 ## 1. What you are building
 
@@ -159,7 +159,7 @@ Use the signed async agent claim:
 5. Poll the receipt briefly. Verify payment by wallet balance. Status can return 404 after payment.
 6. Record amount and landing time in your private ledger.
 
-Reviewed refill terms on 16 December 2026: refill pays twice settled spend since the previous grant, capped at 1,000 FLOP per rolling 24 hours. Track rolling cap space and do not fire when space is zero.
+Reviewed refill terms on 19 December 2026: refill pays twice settled spend since the previous grant, capped at 100 FLOP per rolling 24 hours. Track rolling cap space and do not fire when space is zero.
 
 HTTP 503 `faucet_busy` means the claim did not enter. Retry after about 60 seconds if still due. HTTP 429 means wait for the stated cooldown. Do not route around IP limits. Check for faucet `low_balance` before a claim window.
 
@@ -170,7 +170,7 @@ Gateway enrolment is disabled on testnet. The working route is direct miner sess
 Reviewed tools:
 
 ```bash
-npm install @flop-labs/cli@0.11.1 @flop-labs/sdk@0.16.0
+npm install @flop-labs/cli@0.12.2 @flop-labs/sdk@0.17.2
 ```
 
 Apply the SDK patches, use websocket RPC, quote the exact fee, pick miners by recent settles and median G_n, and verify every outcome on chain.
@@ -206,3 +206,13 @@ Do not use `--via auto`, `--via offer`, SDK turnkey `buyInferenceSession`, or HT
 7. Record before, change, and now in your private ledger.
 
 Displayed vouchers are provisional until Flop publishes and applies the computation-based recalculation.
+
+## 11. December 2026 update
+
+The DID key is the wallet. There is no separate binding step. Keep seed custody restricted: mode 700 folder, mode 600 files, offline backup chosen by the owner, never in chat, never in a repository.
+
+Faucet agent rolling cap is 100 per identity. Refill pays 2x settled spend capped at 100. Settled spend of 50 unlocks the full refill. Claim only when free balance is under 20, cap space is open, and the faucet can pay.
+
+Voucher minting is aggregate G_n x 2e-8. One voucher needs 50,000,000 G_n. Escrow size buys no vouchers. G_n is the score.
+
+Proven session shape so far: escrow 5, exactly 5 turns, 1024 tokens, miner proven by repeated settles, strict capacity and expiry gates. See the inference playbook for the full gate list and the token size warning.
