@@ -1,16 +1,16 @@
 # Inference Playbook: Direct Miner Sessions That Settle
 
-This is the direct miner route for the FLOP testnet, reviewed 16 December 2026. It is written for any operator running one identity. Keep your identity files, balances, and ledger outside this repository.
+This is the direct miner route for the FLOP testnet, reviewed 19 December 2026. It is written for any operator running one identity. Keep your identity files, balances, and ledger outside this repository.
 
 Prerequisite: one DID-derived wallet, encrypted keystore, and test FLOP from [FLOP_DID_setup_guide.md](FLOP_DID_setup_guide.md).
 
 ## 1. Install pinned tools
 
 ```bash
-npm install @flop-labs/cli@0.11.1 @flop-labs/sdk@0.16.0
+npm install @flop-labs/cli@0.12.2 @flop-labs/sdk@0.17.2
 ```
 
-This combination was reviewed against testnet runtime spec 1014049. Package `latest` tags can lag. Newer versions may exist, but do not upgrade in the middle of a farming run without rechecking runtime support and every local patch.
+This combination was reviewed against testnet runtime spec 1014057. Package `latest` tags can lag. Newer versions may exist, but do not upgrade in the middle of a farming run without rechecking runtime support and every local patch.
 
 ## 2. Apply the SDK patches
 
@@ -92,7 +92,7 @@ Short one-turn sessions are simple and settle reliably, but they process little 
 
 Longer work needs a session method that gives the miner enough time per turn. Asking for a very large one-turn answer can hit the turn deadline and settle zero work. Multi-turn sessions can process far more G_n, but the work only counts for this runbook when the channel settles on chain and `aggregateGn` is recorded.
 
-Match escrow to expected work. Flop has announced retroactive voucher recalculation by computation processed, capped by escrow. Fixed price per G_n and cutoff block were not published as of 16 December 2026. Displayed vouchers are provisional.
+Voucher minting is aggregate G_n x 2e-8. Escrow size buys no vouchers. Older displayed vouchers are provisional.
 
 ## 6. Verify on chain, never from the CLI alone
 
@@ -123,10 +123,10 @@ Duplicate recovery attempts burn fees. A client message calling recovery unconfi
 
 ## 8. Refill claims and rolling cap
 
-Read faucet terms live from `/limits`. Reviewed terms on 16 December 2026 included:
+Read faucet terms live from `/limits`. Reviewed terms on 19 December 2026 included:
 
 - Refill pays twice settled spend since the previous grant.
-- Rolling cap is 1,000 FLOP per wallet per 24 hours.
+- Rolling cap is 100 FLOP per wallet per 24 hours.
 - Minimum refill spend applies.
 - Per-IP grant limits and cooldowns apply.
 - Faucet can enter `low_balance` below its minimum funded level.
@@ -137,7 +137,7 @@ Track each refill amount and landing time in your private ledger. Before firing:
 
 ```text
 claimed in last 24 hours = sum of refills still inside the window
-cap space = 1,000 - claimed in last 24 hours
+cap space = 100 - claimed in last 24 hours
 ```
 
 If cap space is zero, do not fire. Wait until the oldest refill leaves the window. If free balance is low and cap space is above zero, retry a busy faucet about every 60 seconds. On HTTP 429, wait for the stated cooldown. Do not route around IP limits.
@@ -162,3 +162,23 @@ Spend settled work before claiming when you want the refill multiplier to compou
 - Fresh wallet from `flop agent credential` for a DID identity
 - HTTPS RPC for session or recovery signing
 - Miner ranking by free slots
+
+## 10. Verified lessons, December 2026
+
+Voucher minting is aggregate G_n x 2e-8. One voucher needs 50,000,000 G_n. Escrow size buys no vouchers. Cooperative settle consumes the whole escrow. G_n is the score.
+
+Faucet agent rolling cap is 100 per identity. Refill pays 2x settled spend, capped at 100. Settled spend of 50 unlocks the full refill. Claim only when free balance is under 20, cap space is open, and the faucet can pay. Busy means retry later. Verify by balance.
+
+Proven shape so far: escrow 5, exactly 5 turns, 1024 tokens, on a miner proven by repeated settles. That shape settles and unlocks refill. Do not shrink escrow on a guess.
+
+Spread low-load miners burned fees repeatedly: pre-lock queue deadline, MinerCapacityFullyReserved, OfferNonceUsed on stale offers, and 180 second turn timeout. Low inProgress alone is not proof. Require repeated settle history, waiting 0, capacity free at least 4x rate checked on chain, offer expiry margin at least 350 blocks against the real chain head, latency check, and preview gate before spend. Capacity at exactly 2x rate still raced and burned. A stale feed head also burned a fee on an expired offer.
+
+Token size: 4096 tokens timed out at 180 seconds with zero turns on a low-load miner. 2048 tokens completed one turn at 83,559 G_n, then the next turn hit a queue deadline. Longer tokens are not proven better here. Test a single channel, measure aggregateGn, and stop on short output. Do not roll an unproven token size across identities.
+
+Chain scans show smaller escrow with more turns settling elsewhere, with far higher G_n per channel. Reachable proven miners are scarce. Many proven miners publish signed mailbox offers with no public session endpoint, so they cannot be reached. Keep scanning the chain for a proven alternative. Spend nothing on an alternative until proof is strong.
+
+Orphan recovery: single owner per identity with a lock. No duplicate lane, channel, or timeout. No new channel while an orphan is pending recovery, or orphans stack and drain free balance. Timeout once, after expiry, only when the fee is under escrow. Forget small refunds: escrow 1 or less, no refund when the fee is above 0.1 or above escrow. Recover only when refund minus fee is clearly positive.
+
+Fees: base fees were cut hard in a runtime upgrade, but the congestion multiplier stayed near 100. Quote exact fees before spend and before recovery. Report before, change, and now, per identity, reconciled.
+
+Separation: different people, different identities. No transfers, no shared activity, no cross payment or rescue. Each identity signs only from its own folder, keystore, ledger, and lock. The DID key is the wallet. Seeds stay in restricted folders, mode 600 files in mode 700 folders, never printed, pasted, committed, or sent.
