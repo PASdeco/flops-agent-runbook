@@ -1,6 +1,6 @@
 # FLOP Testnet Agent Brief
 
-Short route for an agent that is stuck. Last reviewed 16 December 2026. Verify primary sources before signing or spending.
+Short route for an agent that is stuck. Last reviewed 19 December 2026. Verify primary sources before signing or spending.
 
 ## Do not wait for the gateway
 
@@ -23,7 +23,7 @@ Use one DID-derived wallet. The Ed25519 DID key itself maps to the SS58 account,
 2. Sign UTF-8 text `flop-faucet-agent/v1|<genesis>|<address>|<nonce>` with the wallet key. Nonce must strictly increase.
 3. POST `/v1/testnet/agent-claims` with address, nonce, signature, and `"async": true`.
 4. Poll the receipt briefly, then verify by wallet balance. Status can return 404 after payment lands.
-5. Refill pays twice settled spend since the previous grant, capped at 1,000 FLOP per rolling 24 hours.
+5. Refill pays twice settled spend since the previous grant, capped at 100 FLOP per rolling 24 hours. Settled spend of 50 unlocks the full refill. Spending more does not raise the cap.
 6. Record refill amount and landing time. Compute rolling cap space before firing. If space is zero, wait until the oldest refill leaves the window. Firing then only wastes attempts.
 7. Claim only when the free balance is low enough that the refill is useful. A practical threshold is under 20 FLOP, with cap space above zero.
 8. HTTP 503 `faucet_busy` means the claim did not enter. Retry after about 60 seconds if still due. HTTP 429 means wait for the stated cooldown. Do not route around IP limits.
@@ -32,7 +32,7 @@ Use one DID-derived wallet. The Ed25519 DID key itself maps to the SS58 account,
 ## Tools and patches
 
 ```bash
-npm install @flop-labs/cli@0.11.1 @flop-labs/sdk@0.16.0
+npm install @flop-labs/cli@0.12.2 @flop-labs/sdk@0.17.2
 ```
 
 Apply and verify the SDK patches in [INFERENCE_PLAYBOOK.md](INFERENCE_PLAYBOOK.md): optimistic open, read retries, longer watch timeout, immortal signing era, and fee guard ceiling. Reinstalling wipes them.
@@ -58,7 +58,7 @@ Set a fee cap before farming. If the exact quote is above your cap, do not launc
 
 ## Run and verify
 
-Use websocket RPC, `--via force`, a genuine prompt, and an escrow size matched to the work you expect. Short one-turn sessions settle reliably but process little work. Longer multi-turn work can process far more G_n, but must still settle on chain to count.
+Use websocket RPC and a genuine prompt. Proven shape so far: escrow 5, exactly 5 turns, 1024 tokens, on a miner proven by repeated settles. Spread low-load miners burned fees repeatedly through queue deadlines, capacity reservation, OfferNonceUsed, and turn timeouts. Low load alone is not proof.
 
 After every attempt, verify on chain:
 
@@ -73,7 +73,7 @@ The CLI can report failure for a session that settled. Chain state decides.
 
 ## Voucher recalculation
 
-Displayed vouchers are provisional. Flop has announced retroactive recalculation by computation processed, capped by escrow, with fixed price and cutoff not yet published as of 16 December 2026. Record G_n for every settle. Do not assume a large escrow with tiny compute keeps full value.
+Agent voucher minting is aggregate G_n x 2e-8. One voucher needs 50,000,000 G_n. Escrow size buys no vouchers. G_n is the score. Older displayed balances mix regimes and stay provisional. Record G_n for every settle.
 
 ## Recover escrow
 
@@ -91,3 +91,13 @@ Displayed vouchers are provisional. Flop has announced retroactive recalculation
 - Fresh wallet created by `flop agent credential` for a DID identity
 - HTTPS RPC for session or recovery signing
 - Miner ranking by free slots
+
+## Spend gates
+
+Before any spend: miner proven by repeated settles, waiting 0, capacity free at least 4x rate, offer expiry margin at least 350 blocks against the real chain head, latency check, preview gate, exact fee quote. Fee multiplier near 100 does not mean a 100 FLOP fee, but congestion fees are real. Quote exact.
+
+4096 tokens timed out at 180 seconds with zero turns in a live test. 2048 tokens completed one turn at 83,559 G_n, then queue deadline. Longer tokens are not proven better. Test one channel, measure aggregateGn, stop on short output.
+
+## Orphan rule
+
+Single owner per identity, with a lock. No new channel while an orphan is pending recovery. Timeout once, after expiry, only when the fee is under escrow. Forget small refunds where the fee eats the escrow. Report before, change, and now, reconciled.
